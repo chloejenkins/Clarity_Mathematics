@@ -27,6 +27,10 @@ API server only serves `/api`.
 | `VITE_CLERK_PUBLISHABLE_KEY` | The same `pk_live_` key, built into the web pages | Same as above |
 | `CLERK_SECRET_KEY` | Clerk secret starting `sk_live_` | Same place. Never share or commit it |
 | `TUTOR_EMAILS` | Comma-separated emails allowed to become tutors | You decide |
+| `RESEND_API_KEY` | Key for sending notification emails. Empty means no emails | Resend dashboard → API Keys (sending access) |
+| `EMAIL_FROM` | Sender of notification emails | Set in `render.yaml` (`notifications@mail.claritymathematics.com`) |
+| `APP_URL` | Site address used in email links | Set in `render.yaml` |
+| `APP_TIMEZONE` | Time zone for lesson times in emails | Set in `render.yaml` (`America/New_York`) |
 | `TRUST_PROXY_HOPS` | Optional. Proxies in front of the app (default 1) | Only if rate limiting sees the proxy's address instead of visitors' |
 
 ## First-time setup
@@ -56,11 +60,34 @@ Steps marked **(Chloé)** need your accounts or payment details.
    - **Leave the Google Workspace MX records alone.** They deliver your email.
 7. Swap the four Clerk values in Render for the `pk_live_` / `sk_live_` keys and
    redeploy. In Clerk, click **Deploy certificates** once its checklist is green.
-8. Claude runs a full test on the live address before families are invited.
+8. **(Chloé)** Turn on notification emails:
+   - Create a free [Resend](https://resend.com) account and choose **Domains → Add Domain**,
+     entering `mail.claritymathematics.com` (a subdomain, so your Google Workspace mail is untouched).
+   - Add the records Resend lists in Squarespace DNS, the same way as step 6, and wait until Resend
+     shows the domain as verified.
+   - In Resend choose **API Keys → Create**, with sending access, and paste the key into
+     `RESEND_API_KEY` in Render. The site redeploys and emails start.
+9. Claude runs a full test on the live address before families are invited.
+
+## Notification emails
+
+When `RESEND_API_KEY` is set, the site emails people when something needs them
+(code: `artifacts/api-server/src/lib/notify.ts`):
+
+- **Tutor:** a family books a time or asks for one, a lesson is cancelled or moved by the family,
+  homework is handed in.
+- **Student and parents:** the tutor confirms, cancels or moves a lesson.
+- **Student:** new homework, feedback on handed-in work.
+- **Parents:** a new progress report.
+- **Everyone:** a new chat message they haven't read after two minutes, at most one email per chat
+  per hour.
+
+Emails say what happened and link to the page. They never include message or homework text.
 
 DNS changes usually show up within an hour, but can take up to 48 hours.
 
 ## Costs (checked 2026-11-15)
 
 Web service $7 + disk $0.25 + database $6 ≈ **$13–14 a month** on Render's free
-Hobby workspace. Clerk is free up to 50,000 monthly users.
+Hobby workspace. Clerk is free up to 50,000 monthly users. Resend is free up to
+3,000 emails a month (100 a day).

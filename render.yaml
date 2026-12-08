@@ -50,6 +50,15 @@ services:
         sync: false
       - key: TUTOR_EMAILS
         sync: false
+      # Email notifications (Resend). Leave RESEND_API_KEY empty to send none.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Clarity Mathematics <notifications@mail.claritymathematics.com>
+      - key: APP_URL
+        value: https://claritymathematics.com
+      - key: APP_TIMEZONE
+        value: America/New_York
 
 databases:
   - name: clarity-db

@@ -10,6 +10,7 @@ import { eq, and, inArray, desc, ne } from "drizzle-orm";
 import { z } from "zod";
 import { strictRateLimiter } from "../middlewares/rateLimit";
 import { canContactAll } from "../lib/contacts";
+import { notifyChatMessage } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -344,6 +345,7 @@ router.post("/conversations/:id/messages", strictRateLimiter, async (req: Reques
     .where(eq(usersTable.id, message.senderId))
     .then((r) => r[0]);
 
+  notifyChatMessage(convId, req.user.id, message.createdAt);
   res.status(201).json({
     ...message,
     senderName: displayName(sender),
