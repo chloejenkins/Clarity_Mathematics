@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { isSelfOrLinkedParent } from "../lib/family";
 import { deleteAssignmentAttachments } from "./uploads";
+import { notifyAssignmentPosted, notifyWorkHandedIn, notifyWorkReviewed } from "../lib/notify";
 
 type UserRow = typeof usersTable.$inferSelect;
 function displayName(u: UserRow | undefined): string {
@@ -126,6 +127,7 @@ router.post("/assignments", async (req: Request, res: Response) => {
     })
     .returning();
 
+  notifyAssignmentPosted(assignment);
   res.status(201).json({ ...assignment, assignedToName: displayName(recipient) });
 });
 
@@ -219,12 +221,14 @@ router.post("/assignments/:id/submit", async (req: Request, res: Response) => {
       .set({ content, submittedAt: new Date(), reviewedAt: null })
       .where(and(eq(submissionsTable.assignmentId, assignmentId), eq(submissionsTable.studentId, req.user.id)))
       .returning();
+    notifyWorkHandedIn(assignment, req.user.id);
     res.json(updated);
   } else {
     const [created] = await db
       .insert(submissionsTable)
       .values({ assignmentId, studentId: req.user.id, content })
       .returning();
+    notifyWorkHandedIn(assignment, req.user.id);
     res.status(201).json(created);
   }
 });
@@ -295,6 +299,7 @@ router.post("/submissions/:id/review", async (req: Request, res: Response) => {
     .where(eq(submissionsTable.id, id))
     .returning();
 
+  notifyWorkReviewed(assignment, sub.studentId);
   res.json(updated);
 });
 

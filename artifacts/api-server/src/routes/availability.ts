@@ -4,6 +4,7 @@ import { availabilitySlotsTable, tutoringSessionsTable } from "@workspace/db/sch
 import { eq, gte, asc, and } from "drizzle-orm";
 import { z } from "zod";
 import { linkedStudentIds } from "../lib/family";
+import { notifySessionBooked } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -165,6 +166,7 @@ router.post("/availability/:id/book", async (req: Request, res: Response) => {
     .set({ isBooked: "true", bookedByStudentId: studentId, sessionId: session.id })
     .where(eq(availabilitySlotsTable.id, id));
 
+  notifySessionBooked(session, { request: false });
   res.status(201).json({ session, slotId: id });
 });
 

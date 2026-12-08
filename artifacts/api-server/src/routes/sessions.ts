@@ -9,6 +9,7 @@ import { applyCancellation, voidDeletedSessionCharge } from "../lib/billing";
 import { isSelfOrLinkedParent } from "../lib/family";
 import { releaseSlotForSession, findOpenSlot, bookSlot } from "../lib/slots";
 import { z } from "zod";
+import { notifySessionBooked, notifySessionChanged } from "../lib/notify";
 
 // The generated CreateSessionBody expects a Date object for scheduledAt, which
 // a JSON body can never contain, so every request failed validation. Accept
@@ -135,6 +136,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
     ? `${student.firstName ?? ""} ${student.lastName ?? ""}`.trim() || student.username || "Student"
     : "Unknown";
 
+  if (req.user.role !== "tutor") notifySessionBooked(session, { request: true });
   res.status(201).json({ ...session, studentName });
 });
 
@@ -258,6 +260,14 @@ router.patch("/sessions/:id", async (req: Request, res: Response) => {
   const studentName = student
     ? `${student.firstName ?? ""} ${student.lastName ?? ""}`.trim() || student.username || "Student"
     : "Unknown";
+
+  if (updates.status === "cancelled" && existing.status !== "cancelled") {
+    notifySessionChanged(updated, "cancelled", req.user.id, isTutor);
+  } else if (updates.scheduledAt !== undefined) {
+    notifySessionChanged(updated, "rescheduled", req.user.id, isTutor);
+  } else if (updates.status === "approved" && existing.status === "pending") {
+    notifySessionChanged(updated, "approved", req.user.id, isTutor);
+  }
 
   res.json({ ...updated, studentName, cancellation });
 });

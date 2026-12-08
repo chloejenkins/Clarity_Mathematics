@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { parentFeedbackTable, parentStudentLinksTable, usersTable } from "@workspace/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { z } from "zod";
+import { notifyParentReport } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -99,6 +100,7 @@ router.post("/parent-feedback/:studentId", async (req: Request, res: Response) =
       period: parsed.data.period?.trim() || null,
     })
     .returning();
+  notifyParentReport(studentId);
   res.status(201).json(created);
 });
 

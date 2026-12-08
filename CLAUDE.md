@@ -73,6 +73,10 @@ then update the route handler and any frontend callers — don't hand-edit files
 - Build: `build.mjs` bundles the server with esbuild into a single `dist/index.mjs` (ESM), with a
   large external-package allowlist for native/unbundleable deps and a banner that polyfills
   `require`/`__dirname` for CJS deps pulled into the ESM bundle
+- Email notifications: `src/lib/notify.ts` sends emails through Resend after bookings, lesson
+  changes, homework, reviews, parent reports and unread chat messages. Off unless `RESEND_API_KEY`
+  is set (so tests, local dev and the preview never send); the `notify*` calls run after the response
+  and make no DB queries when off, which keeps the `fakeDb` query queues in route tests unchanged
 - Health check: `GET /api/healthz` (used by Replit's production health check, see `artifact.toml`)
 - When `STATIC_DIR` is set (production on Render), `src/lib/webApp.ts` also serves the built
   tutor-hub pages with an `index.html` fallback for client-side routes, so the site and `/api` run as
