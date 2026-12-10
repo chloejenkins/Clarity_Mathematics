@@ -367,7 +367,7 @@ function Portrait() {
       <img
         src={tutor.photo}
         alt={tutor.name}
-        className="h-20 w-20 shrink-0 rounded-full object-cover bg-muted"
+        className="h-28 w-28 sm:h-32 sm:w-32 shrink-0 rounded-[22%] object-cover bg-muted"
       />
     );
   }
