@@ -3348,7 +3348,7 @@ export const useMarkPaymentRefunded = <
 };
 
 /**
- * @summary Get the tutor's hourly rate
+ * @summary Get the lesson price (one hourly rate for every tutor)
  */
 export const getGetPaymentSettingsUrl = () => {
   return `/api/payments/settings`;
@@ -3399,7 +3399,7 @@ export type GetPaymentSettingsQueryResult = NonNullable<
 export type GetPaymentSettingsQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get the tutor's hourly rate
+ * @summary Get the lesson price (one hourly rate for every tutor)
  */
 
 export function useGetPaymentSettings<
@@ -3423,7 +3423,7 @@ export function useGetPaymentSettings<
 }
 
 /**
- * @summary Set the tutor's hourly rate (tutor only)
+ * @summary Set the lesson price (owner only)
  */
 export const getUpdatePaymentSettingsUrl = () => {
   return `/api/payments/settings`;
@@ -3486,7 +3486,7 @@ export type UpdatePaymentSettingsMutationBody = BodyType<PaymentSettings>;
 export type UpdatePaymentSettingsMutationError = ErrorType<unknown>;
 
 /**
- * @summary Set the tutor's hourly rate (tutor only)
+ * @summary Set the lesson price (owner only)
  */
 export const useUpdatePaymentSettings = <
   TError = ErrorType<unknown>,

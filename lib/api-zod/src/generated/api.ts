@@ -706,7 +706,7 @@ export const MarkPaymentRefundedResponse = zod.object({
 });
 
 /**
- * @summary Get the tutor's hourly rate
+ * @summary Get the lesson price (one hourly rate for every tutor)
  */
 export const getPaymentSettingsResponseHourlyRateMin = 0;
 export const getPaymentSettingsResponseHourlyRateMax = 100000;
@@ -719,7 +719,7 @@ export const GetPaymentSettingsResponse = zod.object({
 });
 
 /**
- * @summary Set the tutor's hourly rate (tutor only)
+ * @summary Set the lesson price (owner only)
  */
 export const updatePaymentSettingsBodyHourlyRateMin = 0;
 export const updatePaymentSettingsBodyHourlyRateMax = 100000;
