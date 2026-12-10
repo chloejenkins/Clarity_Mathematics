@@ -59,7 +59,10 @@ export async function apiAs(persona: Persona): Promise<APIRequestContext> {
 
 /** Client-side navigation through the sidebar, the way a person moves around. */
 export async function navigate(page: Page, linkName: string): Promise<void> {
-  await page.getByRole("link", { name: linkName, exact: true }).first().click();
+  // Match the label at the start only: a badge adds to the link's name
+  // (e.g. "Chat 1 unread message").
+  const escaped = linkName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByRole("link", { name: new RegExp(`^${escaped}(?: \\d+ unread|$)`) }).first().click();
 }
 
 /** Waits for a toast whose title matches. */
