@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
+  House,
+  Library,
   FileText,
   Lightbulb,
   Mail,
@@ -26,13 +28,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // About Chloé, in her own words (lightly edited).
-//
-// SHOW_SCHOOLS_AND_TOWN: set to false to leave out her school, town and the
-// schools she has tutored through. The page then uses the general wording
-// beside each item instead.
 // ---------------------------------------------------------------------------
-
-const SHOW_SCHOOLS_AND_TOWN = true;
 
 const CONTACT_EMAIL = "chloejenkins@claritymathematics.com";
 
@@ -42,9 +38,7 @@ const tutor = {
   /** Path of a photo in `public/`, or null to show initials. */
   photo: "/chloe.jpg" as string | null,
   initials: "CJ",
-  intro: SHOW_SCHOOLS_AND_TOWN
-    ? "Hi! I'm Chloé Jenkins. I'm a junior at Kent Place School in Summit, and I live in Montclair."
-    : "Hi! I'm Chloé Jenkins, and I'm a high school junior.",
+  intro: "Hi! I'm Chloé Jenkins. I'm a junior at Kent Place School in Summit, and I live in Montclair.",
   bio: [
     "I've loved teaching and helping other people understand math since middle school. Since then I've taught more students and more material each year, and learned how to teach students with different learning needs.",
     "I tutor because I want fewer students to \u201chate math\u201d simply because it can be confusing. I want to show them how to not just understand and do math, but to love it as I have learned to.",
@@ -59,21 +53,35 @@ const subjects: [string, string][] = [
   ["Algebra I", "Equations, functions and graphs"],
 ];
 
-const experience: { place: string; general: string; detail: string }[] = [
+const experience: { place: string; detail: string }[] = [
   {
     place: "Kent Place School",
-    general: "At my school",
     detail: "Volunteering in kindergarten classrooms teaching reading, and tutoring elementary students after school.",
   },
   {
-    place: "Montclair Public Schools",
-    general: "Public middle schools",
-    detail: "Tutoring students at every middle school in the district.",
+    place: "Montclair Public School System",
+    detail: "Tutoring students in Montclair's public schools.",
   },
   {
     place: "Lacordaire Academy",
-    general: "My former school",
-    detail: "Tutoring through the school I used to attend.",
+    detail: "Tutoring at Lacordaire Academy, a Catholic school.",
+  },
+];
+
+// Where lessons happen. No street address on the public site: the exact
+// location goes to families after they book.
+const places = [
+  {
+    icon: Library,
+    tint: "bg-[#FF9500]",
+    title: "Montclair Public Library",
+    body: "A quiet, public spot to work through problems together.",
+  },
+  {
+    icon: House,
+    tint: "bg-[#34C759]",
+    title: "My home in Montclair",
+    body: "A calm space set up for tutoring.",
   },
 ];
 
@@ -179,8 +187,8 @@ export default function AboutPage() {
             Math tutoring that makes it make sense.
           </h1>
           <p className="mt-5 mx-auto max-w-xl text-[19px] leading-relaxed text-muted-foreground text-balance">
-            Clarity Mathematics is private, one&#8209;on&#8209;one tutoring for students entering 3rd through
-            9th grade, plus a portal where students and parents keep everything in one place.
+            Clarity Mathematics is private, one&#8209;on&#8209;one tutoring in Montclair for students entering
+            3rd through 9th grade, plus a portal where students and parents keep everything in one place.
           </p>
         </motion.section>
 
@@ -235,9 +243,15 @@ export default function AboutPage() {
                 key={e.place}
                 icon={School}
                 tint="bg-[#5856D6]"
-                title={SHOW_SCHOOLS_AND_TOWN ? e.place : e.general}
+                title={e.place}
                 body={e.detail}
               />
+            ))}
+          </Group>
+
+          <Group title="Where we meet" footnote="All lessons are in person in Montclair. I'll share the exact location after you book.">
+            {places.map((p) => (
+              <IconRow key={p.title} {...p} />
             ))}
           </Group>
 
