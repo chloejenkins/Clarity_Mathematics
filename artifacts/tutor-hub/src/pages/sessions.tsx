@@ -84,6 +84,18 @@ function AddSlotsDialog({ onAdded }: { onAdded: () => void }) {
       toast({ title: "Pick a date and at least one time", variant: "destructive" });
       return;
     }
+    // A time earlier today is almost always AM picked instead of PM. Such a
+    // slot would save but never show, since only upcoming times are listed.
+    const past = validTimes.filter(t => new Date(`${date}T${t}`).getTime() <= Date.now());
+    if (past.length > 0) {
+      const when = new Date(`${date}T${past[0]}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      toast({
+        title: `${when} has already passed`,
+        description: "Pick a time later than now. Did you mean PM?",
+        variant: "destructive",
+      });
+      return;
+    }
     setLoading(true);
     const weeks = Number(repeatWeeks) || 1;
     const slots = validTimes.flatMap(t => {

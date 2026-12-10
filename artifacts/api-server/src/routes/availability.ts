@@ -78,6 +78,14 @@ router.post("/availability", async (req: Request, res: Response) => {
   const bodyArray = Array.isArray(req.body) ? req.body : [req.body];
   const parsed = z.array(CreateSlotBody).safeParse(bodyArray);
   if (!parsed.success) { res.status(400).json({ error: "Invalid slot data", details: parsed.error.issues }); return; }
+  // Only upcoming slots are ever listed, so a past one would be saved but
+  // never seen (usually AM picked instead of PM).
+  const now = Date.now();
+  for (const s of parsed.data) {
+    const t = new Date(s.startsAt).getTime();
+    if (Number.isNaN(t)) { res.status(400).json({ error: "Invalid date" }); return; }
+    if (t <= now) { res.status(400).json({ error: "That time has already passed", code: "SLOT_IN_PAST" }); return; }
+  }
 
   const inserted = await db
     .insert(availabilitySlotsTable)
