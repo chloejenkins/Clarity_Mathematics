@@ -41,6 +41,8 @@ const tutor = {
   intro: "Hi! I'm Chloé Jenkins. I'm a junior at Kent Place School in Summit, and I live in Montclair.",
   bio: [
     "I've loved teaching and helping other people understand math since middle school. Since then I've taught more students and more material each year, and learned how to teach students with different learning needs.",
+    "I tutor students entering 3rd through 9th grade in basic math, pre-algebra, geometry and Algebra I, and I'm happy to teach other grades if the coursework is provided. I've tutored through Kent Place School, the Montclair Public School System and Lacordaire Academy, a Catholic school.",
+    "Lessons are in person at the Montclair Public Library or at my home in Montclair.",
     "I tutor because I want fewer students to \u201chate math\u201d simply because it can be confusing. I want to show them how to not just understand and do math, but to love it as I have learned to.",
     "I'm currently in AP Calculus BC. I have a passion for math, physics and computer science, and I'd like to pursue a career in math.",
   ],
