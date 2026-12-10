@@ -16,9 +16,9 @@ router.get("/auth/user", async (req: Request, res: Response) => {
 
   try {
     let [dbUser] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+    const clerkUser = await clerkClient.users.getUser(userId);
 
     if (!dbUser) {
-      const clerkUser = await clerkClient.users.getUser(userId);
       const role = "pending";
 
       const userData = {
@@ -40,8 +40,20 @@ router.get("/auth/user", async (req: Request, res: Response) => {
         })
         .returning();
 
+    }
+
+    // The web pages read the role from Clerk, but this database is the source
+    // of truth. They drift apart when one Clerk account is used with more
+    // than one database (e.g. old Replit test accounts signing in to a fresh
+    // site, where Clerk still says "tutor" but there is no row here), so
+    // bring Clerk back in line. The page reloads the Clerk user when it sees
+    // a different role here.
+    const wanted: Record<string, string | null> = { role: dbUser.role };
+    if (dbUser.role !== "tutor" && dbUser.tutorId) wanted.tutorId = dbUser.tutorId;
+    const current = (clerkUser.publicMetadata ?? {}) as Record<string, unknown>;
+    if (current.role !== wanted.role || (current.tutorId ?? null) !== (wanted.tutorId ?? null)) {
       await clerkClient.users.updateUserMetadata(userId, {
-        publicMetadata: { role },
+        publicMetadata: { ...wanted, tutorId: wanted.tutorId ?? null },
       });
     }
 
