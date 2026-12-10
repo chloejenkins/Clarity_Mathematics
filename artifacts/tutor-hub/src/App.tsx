@@ -9,6 +9,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import NotFound from "@/pages/not-found";
 import { AppLayout } from "@/components/layout";
 import LandingPage from "@/pages/landing";
+import AboutPage from "@/pages/about";
 import SchedulePage from "@/pages/sessions";
 import ChatPage from "@/pages/chat";
 import AssignmentsPage from "@/pages/assignments";
@@ -140,6 +141,7 @@ function Router() {
       <Route path="/parent-reports"><ProtectedRoute component={ParentReportsPage} /></Route>
       <Route path="/parent-feedback"><ProtectedRoute component={ParentFeedbackViewPage} roles={["parent"]} /></Route>
       <Route path="/onboarding"><OnboardingPage /></Route>
+      <Route path="/about"><AboutPage /></Route>
       <Route path="/privacy"><PrivacyPage /></Route>
       <Route path="/terms"><TermsPage /></Route>
       <Route component={NotFound} />
