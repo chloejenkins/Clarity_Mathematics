@@ -9,7 +9,8 @@ import {
   Mail,
   MessageSquare,
   Repeat,
-  Target,
+  School,
+  Smile,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -24,64 +25,80 @@ import {
 } from "@/components/public-site";
 
 // ---------------------------------------------------------------------------
-// Content Chloé fills in. Everything marked DRAFT below is placeholder copy
-// written without her details. Replace the text, then set the matching
-// `draft` flag to false. Draft sections show a small "Draft" label in local
-// dev and on the preview site so they are easy to spot; the live site never
-// shows the label.
+// About Chloé, in her own words (lightly edited).
+//
+// SHOW_SCHOOLS_AND_TOWN: set to false to leave out her school, town and the
+// schools she has tutored through. The page then uses the general wording
+// beside each item instead.
 // ---------------------------------------------------------------------------
+
+const SHOW_SCHOOLS_AND_TOWN = true;
 
 const CONTACT_EMAIL = "chloejenkins@claritymathematics.com";
 
 const tutor = {
   name: "Chloé Jenkins",
   role: "Founder and tutor",
-  /** Path of a photo in `public/` (for example "/chloe.jpg"), or null for initials. */
-  photo: null as string | null,
+  /** Path of a photo in `public/`, or null to show initials. */
+  photo: "/chloe.jpg" as string | null,
   initials: "CJ",
-  // DRAFT: her background, qualifications and why she tutors.
-  draft: true,
+  intro: SHOW_SCHOOLS_AND_TOWN
+    ? "Hi! I'm Chloé Jenkins. I'm a junior at Kent Place School in Summit, and I live in Montclair."
+    : "Hi! I'm Chloé Jenkins, and I'm a high school junior.",
   bio: [
-    "Hi, I'm Chloé. I started Clarity Mathematics to give students the kind of patient, one-on-one help that turns math from something to get through into something that makes sense.",
-    "Every lesson is with me, so I get to know how each student thinks, where they get stuck, and what helps it click. Parents hear from me regularly, so nobody is left guessing how things are going.",
+    "I've loved teaching and helping other people understand math since middle school. Since then I've taught more students and more material each year, and learned how to teach students with different learning needs.",
+    "I tutor because I want fewer students to \u201chate math\u201d simply because it can be confusing. I want to show them how to not just understand and do math, but to love it as I have learned to.",
+    "I'm currently in AP Calculus BC. I have a passion for math, physics and computer science, and I'd like to pursue a career in math.",
   ],
 };
 
-// DRAFT: the subjects and levels she actually teaches.
-const subjectsDraft = true;
 const subjects: [string, string][] = [
-  ["Middle school math", "Grades 6 to 8"],
-  ["Algebra I and II", "High school"],
-  ["Geometry", "High school"],
-  ["Precalculus", "High school"],
-  ["Calculus", "AP and college"],
-  ["SAT and ACT math", "Test prep"],
+  ["Basic math", "Addition, subtraction, multiplication and division"],
+  ["Pre-algebra", "Getting ready for algebra"],
+  ["Geometry", "Shapes, angles, area and volume"],
+  ["Algebra I", "Equations, functions and graphs"],
 ];
 
-// DRAFT: her teaching approach, in her words.
-const approachDraft = true;
+const experience: { place: string; general: string; detail: string }[] = [
+  {
+    place: "Kent Place School",
+    general: "At my school",
+    detail: "Volunteering in kindergarten classrooms teaching reading, and tutoring elementary students after school.",
+  },
+  {
+    place: "Montclair Public Schools",
+    general: "Public middle schools",
+    detail: "Tutoring students at every middle school in the district.",
+  },
+  {
+    place: "Lacordaire Academy",
+    general: "My former school",
+    detail: "Tutoring through the school I used to attend.",
+  },
+];
+
 const approach = [
   {
-    icon: Lightbulb,
-    tint: "bg-[#0A84FF]",
-    title: "Understanding first",
-    body: "We work out why a method works, not just the steps, so it sticks when the test comes.",
-  },
-  {
-    icon: Target,
-    tint: "bg-[#0062D1]",
-    title: "Built around each student",
-    body: "Lessons follow the student's class, goals and pace, not a fixed script.",
-  },
-  {
     icon: Repeat,
+    tint: "bg-[#0A84FF]",
+    title: "Explain it back",
+    body: "I teach each concept slowly, then ask students to explain it, and the steps of the problem they're practicing, back to me in their own words.",
+  },
+  {
+    icon: Lightbulb,
+    tint: "bg-[#0062D1]",
+    title: "The math behind the math",
+    body: "Students learn not just what they're doing, but why it works.",
+  },
+  {
+    icon: Smile,
     tint: "bg-[#003E8A]",
-    title: "Steady practice",
-    body: "Short assignments between lessons, reviewed together, to build confidence week by week.",
+    title: "Clarity, and even joy",
+    body: "My goal is to help students find clarity, and even joy, in classes that are often confusing.",
   },
 ];
 
-// What the Clarity portal does. This describes the real app, so it is not a draft.
+// What the Clarity portal does.
 const portal = [
   {
     icon: CalendarDays,
@@ -143,8 +160,6 @@ const pricing: [string, string][] = [
   ["Missed lesson", "Charged at 50%"],
 ];
 
-const showDraftLabels = import.meta.env.DEV || import.meta.env.VITE_DEMO === "1";
-
 export default function AboutPage() {
   const enterPortal = usePortalEntry();
 
@@ -164,8 +179,8 @@ export default function AboutPage() {
             Math tutoring that makes it make sense.
           </h1>
           <p className="mt-5 mx-auto max-w-xl text-[19px] leading-relaxed text-muted-foreground text-balance">
-            Clarity Mathematics is private, one&#8209;on&#8209;one tutoring with one tutor, plus a portal
-            where students and parents keep everything in one place.
+            Clarity Mathematics is private, one&#8209;on&#8209;one tutoring for students entering 3rd through
+            9th grade, plus a portal where students and parents keep everything in one place.
           </p>
         </motion.section>
 
@@ -173,7 +188,7 @@ export default function AboutPage() {
           {/* Meet your tutor */}
           <section aria-labelledby="meet-tutor">
             <h2 id="meet-tutor" className="eyebrow px-4 mb-2 flex items-center gap-2">
-              Meet your tutor {tutor.draft && <DraftLabel />}
+              Meet your tutor
             </h2>
             <div data-card className="rounded-xl bg-card p-5 sm:p-6">
               <div className="flex items-center gap-4">
@@ -184,6 +199,7 @@ export default function AboutPage() {
                 </div>
               </div>
               <div className="mt-5 space-y-3 text-[17px] leading-relaxed text-foreground/85">
+                <p>{tutor.intro}</p>
                 {tutor.bio.map((p) => (
                   <p key={p.slice(0, 24)}>{p}</p>
                 ))}
@@ -192,21 +208,38 @@ export default function AboutPage() {
           </section>
 
           <div className="grid gap-10 md:grid-cols-2 md:gap-6 items-start">
-            <Group title="Subjects and levels" badge={subjectsDraft && <DraftLabel />}>
-              {subjects.map(([subject, level]) => (
-                <Row key={subject} center>
-                  <span className="text-[17px]">{subject}</span>
-                  <span className="ml-auto pl-3 text-[15px] text-muted-foreground text-right">{level}</span>
+            <Group
+              title="Subjects and levels"
+              footnote="For students entering 3rd through 9th grade. I'm also happy to teach other grades if the coursework is provided."
+            >
+              {subjects.map(([subject, detail]) => (
+                <Row key={subject}>
+                  <div className="min-w-0">
+                    <p className="text-[17px]">{subject}</p>
+                    <p className="mt-0.5 text-[15px] leading-snug text-muted-foreground">{detail}</p>
+                  </div>
                 </Row>
               ))}
             </Group>
 
-            <Group title="My approach" badge={approachDraft && <DraftLabel />}>
+            <Group title="My approach">
               {approach.map((a) => (
                 <IconRow key={a.title} {...a} />
               ))}
             </Group>
           </div>
+
+          <Group title="Tutoring experience">
+            {experience.map((e) => (
+              <IconRow
+                key={e.place}
+                icon={School}
+                tint="bg-[#5856D6]"
+                title={SHOW_SCHOOLS_AND_TOWN ? e.place : e.general}
+                body={e.detail}
+              />
+            ))}
+          </Group>
 
           <Group title="How it works">
             {steps.map((s) => (
@@ -328,15 +361,6 @@ function Portrait() {
       aria-hidden
     >
       {tutor.initials}
-    </span>
-  );
-}
-
-function DraftLabel() {
-  if (!showDraftLabels) return null;
-  return (
-    <span className="normal-case tracking-normal rounded-full bg-warning-soft text-warning px-2 py-0.5 text-[11px] font-semibold">
-      Draft
     </span>
   );
 }

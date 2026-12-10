@@ -74,24 +74,16 @@ export function PublicFooter() {
 /** An iOS-style inset grouped section: optional header and footnote, white rounded group. */
 export function Group({
   title,
-  badge,
   footnote,
   children,
 }: {
   title?: string;
-  /** Shown beside the title, such as a "Draft" label. */
-  badge?: ReactNode;
   footnote?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section>
-      {title && (
-        <h2 className="eyebrow px-4 mb-2 flex items-center gap-2">
-          {title}
-          {badge}
-        </h2>
-      )}
+      {title && <h2 className="eyebrow px-4 mb-2">{title}</h2>}
       <div data-card className="rounded-xl bg-card overflow-hidden divide-y divide-border">
         {children}
       </div>
