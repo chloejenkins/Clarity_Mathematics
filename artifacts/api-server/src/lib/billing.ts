@@ -1,5 +1,6 @@
 import { db, paymentsTable, tutoringSessionsTable, usersTable } from "@workspace/db";
 import { eq, ne, and, or, gt, asc } from "drizzle-orm";
+import { ownerTutor } from "./owner";
 
 const DEFAULT_RATE = 40;
 
@@ -93,8 +94,9 @@ export async function applyCancellation(
   const scheduled = session.scheduledAt ? new Date(session.scheduledAt).getTime() : now;
   const hoursUntil = (scheduled - now) / 3_600_000;
 
-  const [tutor] = await db.select().from(usersTable).where(eq(usersTable.role, "tutor")).limit(1);
-  const rate = tutor?.hourlyRate ?? DEFAULT_RATE;
+  // One lesson price for the whole business: the owner's rate.
+  const owner = await ownerTutor();
+  const rate = owner?.hourlyRate ?? DEFAULT_RATE;
 
   // First session is free. The session being cancelled is already marked
   // cancelled, so it can't be the free one: a late cancellation costs half
@@ -169,7 +171,7 @@ export async function applyCancellation(
     }
   } else if (fee > 0) {
     // No charge yet (future session) → create the cancellation fee.
-    const tutorId = session.tutorId ?? tutor?.id;
+    const tutorId = session.tutorId ?? owner?.id;
     if (tutorId) {
       await db.insert(paymentsTable).values({
         tutorId,

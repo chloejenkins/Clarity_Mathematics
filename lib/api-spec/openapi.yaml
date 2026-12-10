@@ -770,7 +770,7 @@ paths:
     get:
       operationId: getPaymentSettings
       tags: [payments]
-      summary: Get the tutor's hourly rate
+      summary: Get the lesson price (one hourly rate for every tutor)
       responses:
         "200":
           description: Settings
@@ -781,7 +781,7 @@ paths:
     put:
       operationId: updatePaymentSettings
       tags: [payments]
-      summary: Set the tutor's hourly rate (tutor only)
+      summary: Set the lesson price (owner only)
       requestBody:
         required: true
         content:

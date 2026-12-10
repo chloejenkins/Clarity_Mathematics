@@ -4,6 +4,7 @@ import { eq, inArray, desc } from "drizzle-orm";
 import { z } from "zod";
 import { freeSessionId, FREE_SESSION_DESCRIPTION } from "../lib/billing";
 import { linkedStudentIds, isSelfOrLinkedParent } from "../lib/family";
+import { ownerTutor } from "../lib/owner";
 
 const router: IRouter = Router();
 
@@ -54,10 +55,11 @@ async function ensurePayments(sessions: SessionRow[]) {
   const missing = billable.filter((s) => !have.has(s.id));
   if (missing.length === 0) return;
 
-  // Single-tutor resolution: fall back to the first tutor + their rate.
-  const [tutor] = await db.select().from(usersTable).where(eq(usersTable.role, "tutor")).limit(1);
-  if (!tutor) return; // no tutor to bill on behalf of
-  const rate = tutor.hourlyRate ?? DEFAULT_RATE;
+  // Every family pays the same price whichever tutor teaches: the owner's
+  // rate. A lesson with no tutor on it is billed to the owner.
+  const owner = await ownerTutor();
+  if (!owner) return; // no tutor to bill on behalf of
+  const rate = owner.hourlyRate ?? DEFAULT_RATE;
 
   // Earliest non-cancelled session per student → free.
   const firstByStudent = new Map<string, number>();
@@ -70,7 +72,7 @@ async function ensurePayments(sessions: SessionRow[]) {
     const isFirst = firstByStudent.get(s.studentId) === s.id;
     const amount = isFirst ? 0 : Math.max(0, Math.round(((s.durationMinutes ?? 60) / 60) * rate));
     return {
-      tutorId: s.tutorId ?? tutor.id,
+      tutorId: s.tutorId ?? owner.id,
       studentId: s.studentId,
       sessionId: s.id,
       amount,
@@ -198,10 +200,11 @@ router.post("/payments/:id/mark-refunded", requireAuth, async (req: Request, res
   res.json(updated);
 });
 
-// Tutor rate settings.
-router.get("/payments/settings", requireAuth, async (req: Request, res: Response) => {
-  const [me] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
-  res.json({ hourlyRate: me?.hourlyRate ?? DEFAULT_RATE });
+// Lesson price settings. There is one price for the whole business, stored
+// as the owner's rate; only the owner can change it.
+router.get("/payments/settings", requireAuth, async (_req: Request, res: Response) => {
+  const owner = await ownerTutor();
+  res.json({ hourlyRate: owner?.hourlyRate ?? DEFAULT_RATE });
 });
 
 const RateBody = z.object({ hourlyRate: z.number().int().min(0).max(100000) });
@@ -209,6 +212,8 @@ router.put("/payments/settings", requireAuth, async (req: Request, res: Response
   if (req.user!.role !== "tutor") { res.status(403).json({ error: "Tutors only" }); return; }
   const parsed = RateBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "hourlyRate must be a whole number" }); return; }
+  const owner = await ownerTutor();
+  if (owner?.id !== req.user!.id) { res.status(403).json({ error: "Only the owner can change the lesson price" }); return; }
   await db
     .update(usersTable)
     .set({ hourlyRate: parsed.data.hourlyRate })

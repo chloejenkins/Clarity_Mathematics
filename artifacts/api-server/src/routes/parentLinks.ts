@@ -5,6 +5,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { strictRateLimiter } from "../middlewares/rateLimit";
 import { anyAllowedTutorEmail } from "../lib/tutorAllowlist";
+import { ownerTutor } from "../lib/owner";
 
 const router: IRouter = Router();
 
@@ -248,7 +249,7 @@ router.post("/auth/set-role", strictRateLimiter, async (req: Request, res: Respo
     }
   }
 
-  // Students/parents link to a tutor: use the one provided, else the first tutor.
+  // Students/parents link to a tutor: use the one provided, else the owner.
   let resolvedTutorId: string | null = null;
   if (role !== "tutor" && current?.role === role) {
     // Same-role repeat: keep the tutor already assigned.
@@ -266,12 +267,8 @@ router.post("/auth/set-role", strictRateLimiter, async (req: Request, res: Respo
       resolvedTutorId = tutor.id;
     }
     if (!resolvedTutorId) {
-      const [firstTutor] = await db
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.role, "tutor"))
-        .limit(1);
-      resolvedTutorId = firstTutor?.id ?? null;
+      // No tutor picked ("no preference"): the owner, who can reassign later.
+      resolvedTutorId = (await ownerTutor())?.id ?? null;
     }
   }
 

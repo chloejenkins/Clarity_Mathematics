@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { db, attachmentsTable, assignmentsTable, usersTable } from "@workspace/db";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import { linkedStudentIds, isSelfOrLinkedParent } from "../lib/family";
+import { ownerTutor } from "../lib/owner";
 
 // Local-disk storage. Configurable via UPLOADS_DIR; defaults to <cwd>/uploads.
 const UPLOADS_DIR = process.env.UPLOADS_DIR
@@ -85,8 +86,7 @@ function uploadSingle(req: Request, res: Response, next: NextFunction) {
 async function resolveTutorId(user: Express.User): Promise<string | null> {
   if (user.role === "tutor") return user.id;
   if (user.tutorId) return user.tutorId;
-  const [t] = await db.select().from(usersTable).where(eq(usersTable.role, "tutor")).limit(1);
-  return t?.id ?? null;
+  return (await ownerTutor())?.id ?? null;
 }
 
 /**

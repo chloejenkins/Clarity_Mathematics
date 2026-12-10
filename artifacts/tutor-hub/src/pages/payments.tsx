@@ -185,7 +185,7 @@ function RateEditor() {
 
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Your rate:</span>
+      <span className="text-muted-foreground">Lesson price:</span>
       {editing ? (
         <>
           <div className="flex items-center">
