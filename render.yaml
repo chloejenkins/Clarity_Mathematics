@@ -13,15 +13,20 @@ services:
     autoDeployTrigger: checksPass
     # NODE_ENV is set on the start command, not as an env var: pnpm skips
     # devDependencies (vite, esbuild, drizzle-kit) when NODE_ENV=production.
+    # Render's Node is on a read-only disk, so `npm install -g` fails there.
+    # pnpm is installed into .render-tools inside the project instead, which
+    # is kept for the pre-deploy step too.
     buildCommand: >-
-      npm install -g pnpm@10.28.0 &&
+      npm install --prefix .render-tools --no-save --no-audit --no-fund pnpm@10.28.0 &&
+      export PATH="$PWD/.render-tools/node_modules/.bin:$PATH" &&
+      pnpm --version &&
       pnpm install --frozen-lockfile &&
       PORT=3000 BASE_PATH=/ pnpm --filter @workspace/tutor-hub run build &&
       pnpm --filter @workspace/api-server run build
     # Applies schema changes to the database before each new version starts.
     # If drizzle-kit needs a decision (e.g. a column rename or data loss), it
     # fails here and the old version keeps running.
-    preDeployCommand: pnpm --filter db run push
+    preDeployCommand: PATH="$PWD/.render-tools/node_modules/.bin:$PATH" pnpm --filter db run push
     startCommand: NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/index.mjs
     healthCheckPath: /api/healthz
     disk:
