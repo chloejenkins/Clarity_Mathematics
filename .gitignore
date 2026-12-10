@@ -50,3 +50,6 @@ Thumbs.db
 
 # Uploaded files (local disk storage)
 uploads/
+
+# pnpm installed by the Render build (render.yaml)
+.render-tools
