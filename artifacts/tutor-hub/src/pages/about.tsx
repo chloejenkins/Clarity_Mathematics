@@ -306,6 +306,15 @@ export default function AboutPage() {
                   <p className="text-[15px] text-muted-foreground">(862) 357-1374</p>
                 </div>
               </Row>
+              <Row center>
+                <span className="h-8 w-8 shrink-0 rounded-[8px] bg-[#00B259] flex items-center justify-center text-white text-[15px] font-bold" aria-hidden>
+                  G
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[17px]">Greenlight</p>
+                  <p className="text-[15px] text-muted-foreground truncate">Pay link in your portal</p>
+                </div>
+              </Row>
             </Group>
           </div>
 

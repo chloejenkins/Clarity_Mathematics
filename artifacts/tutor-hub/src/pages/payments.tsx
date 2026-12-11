@@ -19,6 +19,8 @@ import { format } from "date-fns";
 
 // Set this once the tutor's Venmo handle exists → enables the one-tap Venmo button.
 const VENMO_HANDLE = "Chloe-Jenkins-46";
+// Greenlight pay link (opens Greenlight with the tutor as the recipient).
+const GREENLIGHT_PAY_URL = "https://gl.me/u/CrLTqrkrCvKZ";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -347,6 +349,31 @@ export default function PaymentsPage() {
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 bg-[#008CFF] hover:bg-[#0079e0] text-white text-sm font-semibold px-4 h-9 rounded-lg transition-colors"
+              >
+                <Wallet className="h-4 w-4" /> Pay
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Greenlight */}
+        <div className="bg-card rounded-xl p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#00B259]/10 flex items-center justify-center shrink-0">
+                <span className="text-[17px] font-bold text-[#00B259]" aria-hidden>G</span>
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Greenlight</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Pay from the Greenlight app.</p>
+              </div>
+            </div>
+            {!isTutor && (
+              <a
+                href={GREENLIGHT_PAY_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 bg-[#00B259] hover:bg-[#009e4f] text-white text-sm font-semibold px-4 h-9 rounded-lg transition-colors"
               >
                 <Wallet className="h-4 w-4" /> Pay
               </a>
