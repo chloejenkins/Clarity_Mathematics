@@ -33,6 +33,8 @@ tags:
     description: Tutor reports for parents
   - name: parentLinks
     description: Parent-to-student account links
+  - name: team
+    description: The owner's view of all tutors, students and pay
 paths:
   /healthz:
     get:
@@ -111,7 +113,7 @@ paths:
     get:
       operationId: listTutors
       tags: [users]
-      summary: List tutors (for onboarding)
+      summary: List tutor profiles (for families choosing a tutor)
       responses:
         "200":
           description: Tutors
@@ -121,6 +123,127 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TutorSummary"
+
+  /users/me/tutor-profile:
+    get:
+      operationId: getMyTutorProfile
+      tags: [users]
+      summary: The signed-in tutor's public profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TutorSummary"
+    put:
+      operationId: updateMyTutorProfile
+      tags: [users]
+      summary: Edit the signed-in tutor's public profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TutorProfileBody"
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TutorSummary"
+
+  /my-tutors:
+    get:
+      operationId: listMyTutors
+      tags: [users]
+      summary: The tutor of each of the family's students, and whether a parent still needs to approve them
+      responses:
+        "200":
+          description: Family tutors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FamilyTutor"
+
+  /users/{studentId}/approve-tutor:
+    post:
+      operationId: approveTutor
+      tags: [users]
+      summary: A linked parent approves their child's tutor
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /team:
+    get:
+      operationId: getTeamOverview
+      tags: [team]
+      summary: All tutors, students and upcoming lessons (owner only)
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamOverview"
+
+  /team/students/{id}/tutor:
+    put:
+      operationId: assignStudentTutor
+      tags: [team]
+      summary: Move a student to another tutor (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignTutorBody"
+      responses:
+        "200":
+          description: Assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /team/pay-report:
+    get:
+      operationId: getPayReport
+      tags: [team]
+      summary: Lessons taught and hours per tutor for a month (owner only)
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayReport"
 
   /sessions:
     get:
@@ -1135,6 +1258,8 @@ components:
         role:
           type: string
           enum: [tutor, student, parent, pending]
+        isOwner:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -1447,20 +1572,231 @@ components:
       properties:
         id:
           type: string
-        firstName:
+        name:
+          type: string
+        profileImageUrl:
           type: string
           nullable: true
-        lastName:
+        grade:
           type: string
           nullable: true
-        username:
+        subjects:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        isOwner:
+          type: boolean
+      required:
+        - id
+        - name
+        - profileImageUrl
+        - grade
+        - subjects
+        - bio
+        - isOwner
+
+    TutorProfileBody:
+      type: object
+      properties:
+        grade:
+          type: string
+          nullable: true
+        subjects:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+
+    FamilyTutor:
+      type: object
+      properties:
+        studentId:
+          type: string
+        studentName:
+          type: string
+        tutor:
+          $ref: "#/components/schemas/TutorSummary"
+        needsApproval:
+          type: boolean
+      required:
+        - studentId
+        - studentName
+        - tutor
+        - needsApproval
+
+    TeamTutor:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
           type: string
           nullable: true
         profileImageUrl:
           type: string
           nullable: true
+        isOwner:
+          type: boolean
+        hasProfile:
+          type: boolean
+        studentCount:
+          type: integer
+        upcomingCount:
+          type: integer
+        hoursThisMonth:
+          type: number
       required:
         - id
+        - name
+        - email
+        - profileImageUrl
+        - isOwner
+        - hasProfile
+        - studentCount
+        - upcomingCount
+        - hoursThisMonth
+
+    TeamStudent:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        tutorId:
+          type: string
+        tutorName:
+          type: string
+        needsApproval:
+          type: boolean
+      required:
+        - id
+        - name
+        - role
+        - tutorId
+        - tutorName
+        - needsApproval
+
+    TeamLesson:
+      type: object
+      properties:
+        id:
+          type: integer
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        status:
+          type: string
+        tutorId:
+          type: string
+        tutorName:
+          type: string
+        studentName:
+          type: string
+      required:
+        - id
+        - scheduledAt
+        - durationMinutes
+        - status
+        - tutorId
+        - tutorName
+        - studentName
+
+    TeamOverview:
+      type: object
+      properties:
+        tutors:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamTutor"
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamStudent"
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamLesson"
+      required:
+        - tutors
+        - students
+        - upcoming
+
+    AssignTutorBody:
+      type: object
+      properties:
+        tutorId:
+          type: string
+      required:
+        - tutorId
+
+    PayReportTutor:
+      type: object
+      properties:
+        tutorId:
+          type: string
+        tutorName:
+          type: string
+        lessons:
+          type: integer
+        hours:
+          type: number
+      required:
+        - tutorId
+        - tutorName
+        - lessons
+        - hours
+
+    PayReportLesson:
+      type: object
+      properties:
+        sessionId:
+          type: integer
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        tutorId:
+          type: string
+        tutorName:
+          type: string
+        studentName:
+          type: string
+      required:
+        - sessionId
+        - scheduledAt
+        - durationMinutes
+        - tutorId
+        - tutorName
+        - studentName
+
+    PayReport:
+      type: object
+      properties:
+        month:
+          type: string
+        tutors:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayReportTutor"
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayReportLesson"
+      required:
+        - month
+        - tutors
+        - lessons
 
     Submission:
       type: object

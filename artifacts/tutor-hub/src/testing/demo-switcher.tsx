@@ -17,11 +17,14 @@ export interface DemoPerson {
 }
 
 export const demoPeople: DemoPerson[] = [
-  { id: "user_e2e_tutor", email: "tutor@claritymathematics.com", firstName: "Chloé", lastName: "Jenkins", label: "Tutor", hint: "Chloé Jenkins: runs the lessons" },
+  { id: "user_e2e_tutor", email: "tutor@claritymathematics.com", firstName: "Chloé", lastName: "Jenkins", label: "Owner", hint: "Chloé Jenkins: owner and tutor, sees the Team page" },
+  { id: "user_demo_jordan", email: "jordan.lee@claritymathematics.com", firstName: "Jordan", lastName: "Lee", label: "Tutor", hint: "Jordan Lee: a second tutor, teaches Ava" },
   { id: "user_e2e_student", email: "sam.student@e2e.test", firstName: "Sam", lastName: "Carter", label: "Student", hint: "Sam Carter: GCSE, has a parent linked" },
   { id: "user_demo_maya", email: "maya.patel@e2e.test", firstName: "Maya", lastName: "Patel", label: "Student", hint: "Maya Patel: A-level" },
   { id: "user_demo_leo", email: "leo.garcia@e2e.test", firstName: "Leo", lastName: "Garcia", label: "Student", hint: "Leo Garcia: just started" },
   { id: "user_e2e_parent", email: "pat.parent@e2e.test", firstName: "Pat", lastName: "Carter", label: "Parent", hint: "Pat Carter: Sam's parent" },
+  { id: "user_demo_ava", email: "ava.brooks@e2e.test", firstName: "Ava", lastName: "Brooks", label: "Student", hint: "Ava Brooks: Jordan's student" },
+  { id: "user_demo_rosa", email: "rosa.brooks@e2e.test", firstName: "Rosa", lastName: "Brooks", label: "Parent", hint: "Rosa Brooks: Ava's parent, approved Jordan" },
   { id: "user_demo_new", email: "new.family@e2e.test", firstName: "Nina", lastName: "Newman", label: "New visitor", hint: "Nina Newman: hasn't picked a role yet, so you see onboarding" },
 ];
 

@@ -15,6 +15,7 @@ import { usePayments, type Payment } from "@/components/payment-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useIsOwner } from "@/hooks/use-is-owner";
 import { format } from "date-fns";
 
 // Set this once the tutor's Venmo handle exists → enables the one-tap Venmo button.
@@ -92,7 +93,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${map[status] ?? ""}`}>{labels[status] ?? status}</span>;
 }
 
-function ChargeRow({ p, isTutor, showStudent }: { p: Payment; isTutor: boolean; showStudent: boolean }) {
+function ChargeRow({ p, isTutor, canConfirm, showStudent }: { p: Payment; isTutor: boolean; canConfirm: boolean; showStudent: boolean }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -145,12 +146,12 @@ function ChargeRow({ p, isTutor, showStudent }: { p: Payment; isTutor: boolean; 
           {markSent.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mark as paid"}
         </Button>
       )}
-      {isTutor && p.status === "sent" && (
+      {canConfirm && p.status === "sent" && (
         <Button size="sm" className="rounded-lg shrink-0 gap-1" disabled={markReceived.isPending} onClick={() => markReceived.mutate({ id: p.id })}>
           {markReceived.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Check className="h-4 w-4" /> Confirm</>}
         </Button>
       )}
-      {isTutor && p.status === "refund_due" && (
+      {canConfirm && p.status === "refund_due" && (
         <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={markRefunded.isPending} onClick={() => markRefunded.mutate({ id: p.id })}>
           {markRefunded.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mark refunded"}
         </Button>
@@ -184,6 +185,8 @@ function RateEditor() {
   });
 
   const rate = data?.hourlyRate ?? 40;
+  // One price for every tutor; only the owner changes it.
+  const isOwner = useIsOwner();
 
   return (
     <div className="flex items-center gap-2 text-sm">
@@ -209,9 +212,11 @@ function RateEditor() {
       ) : (
         <>
           <span className="font-bold">${rate}/hr</span>
-          <button onClick={() => { setValue(String(rate)); setEditing(true); }} className="text-muted-foreground hover:text-foreground" title="Edit rate">
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
+          {isOwner && (
+            <button onClick={() => { setValue(String(rate)); setEditing(true); }} className="text-muted-foreground hover:text-foreground" title="Edit rate">
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
         </>
       )}
     </div>
@@ -221,6 +226,8 @@ function RateEditor() {
 export default function PaymentsPage() {
   const { user } = useAuth();
   const isTutor = user?.role === "tutor";
+  // Payments go to the owner, so only the owner confirms them.
+  const isOwner = useIsOwner();
   const { data: payments } = usePayments();
 
   const list = payments ?? [];
@@ -282,7 +289,7 @@ export default function PaymentsPage() {
           </div>
         ) : (
           <div className="rounded-xl bg-card overflow-hidden divide-y divide-border">
-            {list.map((p) => <ChargeRow key={p.id} p={p} isTutor={isTutor} showStudent={isTutor || user?.role === "parent"} />)}
+            {list.map((p) => <ChargeRow key={p.id} p={p} isTutor={isTutor} canConfirm={isTutor && isOwner} showStudent={isTutor || user?.role === "parent"} />)}
           </div>
         )}
         {!isTutor && outstanding.length > 0 && (

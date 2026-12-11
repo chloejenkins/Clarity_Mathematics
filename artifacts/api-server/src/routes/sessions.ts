@@ -10,6 +10,7 @@ import { isSelfOrLinkedParent } from "../lib/family";
 import { releaseSlotForSession, findOpenSlot, bookSlot } from "../lib/slots";
 import { z } from "zod";
 import { notifySessionBooked, notifySessionChanged } from "../lib/notify";
+import { ownerTutor, needsTutorApproval } from "../lib/owner";
 
 // The generated CreateSessionBody expects a Date object for scheduledAt, which
 // a JSON body can never contain, so every request failed validation. Accept
@@ -117,6 +118,19 @@ router.post("/sessions", async (req: Request, res: Response) => {
   const { scheduledAt, durationMinutes, topic, notes } = parsed.data;
 
   const tutorId = req.user.role === "tutor" ? req.user.id : req.user.tutorId ?? null;
+
+  // A student whose tutor isn't the owner needs a parent's OK first.
+  if (req.user.role === "student") {
+    const [me] = await db.select().from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+    const owner = await ownerTutor();
+    if (me && needsTutorApproval(me, owner?.id)) {
+      res.status(403).json({
+        error: "A parent needs to approve your tutor before you can book. Ask them to sign in and approve.",
+        code: "TUTOR_NOT_APPROVED",
+      });
+      return;
+    }
+  }
 
   const [session] = await db
     .insert(tutoringSessionsTable)

@@ -14,5 +14,6 @@ export interface User {
   lastName?: string | null;
   profileImageUrl?: string | null;
   role: UserRole;
+  isOwner?: boolean;
   createdAt?: Date;
 }

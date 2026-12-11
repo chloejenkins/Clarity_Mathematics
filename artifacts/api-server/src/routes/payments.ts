@@ -4,7 +4,7 @@ import { eq, inArray, desc } from "drizzle-orm";
 import { z } from "zod";
 import { freeSessionId, FREE_SESSION_DESCRIPTION } from "../lib/billing";
 import { linkedStudentIds, isSelfOrLinkedParent } from "../lib/family";
-import { ownerTutor } from "../lib/owner";
+import { ownerTutor, isOwner } from "../lib/owner";
 
 const router: IRouter = Router();
 
@@ -114,11 +114,16 @@ router.get("/payments", requireAuth, async (req: Request, res: Response) => {
   if (req.user!.role === "tutor") {
     const sessions = await db.select().from(tutoringSessionsTable);
     await ensurePayments(sessions);
-    const rows = await db
-      .select()
-      .from(paymentsTable)
-      .where(eq(paymentsTable.tutorId, req.user!.id))
-      .orderBy(desc(paymentsTable.createdAt));
+    // Payments all go to the owner, who sees every charge. Other tutors see
+    // the charges for their own lessons.
+    const owner = await ownerTutor();
+    const rows = owner?.id === req.user!.id
+      ? await db.select().from(paymentsTable).orderBy(desc(paymentsTable.createdAt))
+      : await db
+        .select()
+        .from(paymentsTable)
+        .where(eq(paymentsTable.tutorId, req.user!.id))
+        .orderBy(desc(paymentsTable.createdAt));
     res.json(await hydrate(rows));
   } else if (req.user!.role === "parent") {
     // Parents see (and can pay) their linked children's charges, plus their
@@ -176,7 +181,8 @@ router.post("/payments/:id/mark-received", requireAuth, async (req: Request, res
   const id = Number(req.params.id);
   const [p] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  if (p.tutorId !== req.user!.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  // Money goes to the owner, so only the owner confirms it.
+  if (!(await isOwner(req.user!.id))) { res.status(403).json({ error: "Only the owner can confirm payments" }); return; }
   const [updated] = await db
     .update(paymentsTable)
     .set({ status: "received", receivedAt: new Date() })
@@ -191,7 +197,8 @@ router.post("/payments/:id/mark-refunded", requireAuth, async (req: Request, res
   const id = Number(req.params.id);
   const [p] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  if (p.tutorId !== req.user!.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  // Money goes to the owner, so only the owner confirms it.
+  if (!(await isOwner(req.user!.id))) { res.status(403).json({ error: "Only the owner can confirm payments" }); return; }
   const [updated] = await db
     .update(paymentsTable)
     .set({ status: "refunded", refundDue: 0 })

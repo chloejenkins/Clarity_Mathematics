@@ -1,10 +1,11 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, usersTable } from "@workspace/db";
 import { availabilitySlotsTable, tutoringSessionsTable } from "@workspace/db/schema";
-import { eq, gte, asc, and } from "drizzle-orm";
+import { eq, gte, asc, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { linkedStudentIds } from "../lib/family";
 import { notifySessionBooked } from "../lib/notify";
+import { ownerTutor, needsTutorApproval } from "../lib/owner";
 
 const router: IRouter = Router();
 
@@ -20,7 +21,8 @@ const CreateSlotBody = z.object({
 });
 
 // GET /api/availability, list slots
-// Tutors see their own; students/parents see ALL tutors' unbooked slots with tutor info
+// Tutors see their own; students and parents see the open times of their own
+// tutor (a parent: the tutors of all their children), with tutor info.
 router.get("/availability", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
@@ -39,8 +41,25 @@ router.get("/availability", async (req: Request, res: Response) => {
     return;
   }
 
-  // students/parents: show all unbooked slots from all tutors, enriched with tutor name
-  const slots = await db
+  // Which tutors this family works with. Someone with no tutor yet gets the owner.
+  const familyTutorIds = new Set<string>();
+  if (req.user.tutorId) familyTutorIds.add(req.user.tutorId);
+  if (req.user.role === "parent") {
+    const children = await linkedStudentIds(req.user.id);
+    if (children.length) {
+      const rows = await db
+        .select({ tutorId: usersTable.tutorId })
+        .from(usersTable)
+        .where(inArray(usersTable.id, children));
+      rows.forEach((r) => r.tutorId && familyTutorIds.add(r.tutorId));
+    }
+  }
+  if (familyTutorIds.size === 0) {
+    const owner = await ownerTutor();
+    if (owner) familyTutorIds.add(owner.id);
+  }
+
+  const allSlots = await db
     .select()
     .from(availabilitySlotsTable)
     .where(and(
@@ -48,6 +67,7 @@ router.get("/availability", async (req: Request, res: Response) => {
       gte(availabilitySlotsTable.startsAt, now),
     ))
     .orderBy(asc(availabilitySlotsTable.startsAt));
+  const slots = allSlots.filter((s) => !s.tutorId || familyTutorIds.has(s.tutorId));
 
   // Fetch tutor info for each unique tutorId
   const tutorIds = [...new Set(slots.map(s => s.tutorId).filter(Boolean) as string[])];
@@ -155,6 +175,29 @@ router.post("/availability/:id/book", async (req: Request, res: Response) => {
   } else if (requestedStudentId && requestedStudentId !== req.user.id) {
     res.status(403).json({ error: "Students can only book for themselves" });
     return;
+  }
+
+  // The time must be with the student's own tutor, and a tutor other than the
+  // owner needs a parent's OK first. A parent booking is that OK.
+  const [student] = await db.select().from(usersTable).where(eq(usersTable.id, studentId)).limit(1);
+  const owner = await ownerTutor();
+  const studentTutorId = student?.tutorId ?? owner?.id;
+  if (slot.tutorId && studentTutorId && slot.tutorId !== studentTutorId) {
+    res.status(403).json({ error: "This time is with a different tutor", code: "OTHER_TUTOR" });
+    return;
+  }
+  if (student && needsTutorApproval(student, owner?.id)) {
+    if (req.user.role !== "parent") {
+      res.status(403).json({
+        error: "A parent needs to approve your tutor before you can book. Ask them to sign in and approve.",
+        code: "TUTOR_NOT_APPROVED",
+      });
+      return;
+    }
+    await db
+      .update(usersTable)
+      .set({ tutorApprovedAt: new Date(), tutorApprovedBy: req.user.id })
+      .where(eq(usersTable.id, studentId));
   }
 
   const [session] = await db

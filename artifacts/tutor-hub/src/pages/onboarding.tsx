@@ -4,10 +4,11 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UserRound, Users, GraduationCap, ArrowRight, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
-import { setRole as postSetRole, createParentLink } from "@workspace/api-client-react";
+import { setRole as postSetRole, createParentLink, listTutors, type TutorSummary } from "@workspace/api-client-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Logo } from "@/components/logo";
 
-type Step = "role" | "profile-parent" | "profile-student";
+type Step = "role" | "tutor" | "profile-parent" | "profile-student";
 
 export default function OnboardingPage() {
   const { user: clerkUser } = useUser();
@@ -22,13 +23,15 @@ export default function OnboardingPage() {
     }
   }, [step, appUser]);
   const [studentEmail, setStudentEmail] = useState("");
+  const [familyRole, setFamilyRole] = useState<"parent" | "student">("student");
+  const [tutors, setTutors] = useState<TutorSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const displayName = [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ") || clerkUser?.username || "there";
 
-  async function setRole(role: "parent" | "student" | "tutor") {
-    await postSetRole({ role });
+  async function setRole(role: "parent" | "student" | "tutor", tutorId?: string) {
+    await postSetRole(tutorId ? { role, tutorId } : { role });
   }
 
   async function handleRoleSelect(role: "parent" | "student" | "tutor") {
@@ -55,15 +58,35 @@ export default function OnboardingPage() {
       return;
     }
 
-    // Student and parent go to a short profile step first
+    // With more than one tutor, students and parents choose one (or leave it
+    // to us) first. Then a short profile step.
     setLoading(true);
     try {
-      await setRole(role);
-      if (role === "parent") {
-        setStep("profile-parent");
-      } else {
-        setStep("profile-student");
+      const list = await listTutors().catch(() => [] as TutorSummary[]);
+      if (list.length > 1) {
+        setFamilyRole(role);
+        setTutors(list);
+        setStep("tutor");
+        return;
       }
+      await finishFamilyRole(role);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function finishFamilyRole(role: "parent" | "student", tutorId?: string) {
+    await setRole(role, tutorId);
+    setStep(role === "parent" ? "profile-parent" : "profile-student");
+  }
+
+  async function handleTutorChoice(tutorId?: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      await finishFamilyRole(familyRole, tutorId);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -139,6 +162,68 @@ export default function OnboardingPage() {
             </div>
 
             {error && <p className="text-sm text-destructive text-center mt-2">{error}</p>}
+          </div>
+        )}
+
+        {/* Step: Choose a tutor */}
+        {step === "tutor" && (
+          <div className="space-y-4">
+            <div className="px-1">
+              <h2 className="font-semibold text-foreground text-xl">
+                {familyRole === "parent" ? "Choose a tutor for your child" : "Choose your tutor"}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Not sure? Pick "No preference" and we'll match you. You can change tutors later.
+              </p>
+            </div>
+            <div className="rounded-xl bg-card overflow-hidden divide-y divide-border">
+              {tutors.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => handleTutorChoice(t.id)}
+                  disabled={loading}
+                  className="w-full bg-card text-card-foreground px-4 py-3.5 text-left flex items-start gap-3.5 hover:bg-accent/60 transition-colors disabled:opacity-50"
+                >
+                  <Avatar className="h-10 w-10 shrink-0">
+                    {t.profileImageUrl && <AvatarImage src={t.profileImageUrl} alt="" />}
+                    <AvatarFallback>{t.name.slice(0, 1)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="text-[17px] text-foreground">
+                      {t.name}
+                      {t.isOwner && <span className="text-sm text-muted-foreground"> · Founder</span>}
+                    </p>
+                    {(t.grade || t.subjects) && (
+                      <p className="text-[15px] leading-snug text-muted-foreground mt-0.5">
+                        {[t.grade, t.subjects].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    {t.bio && <p className="text-sm leading-snug text-muted-foreground mt-1">{t.bio}</p>}
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/60 ml-auto shrink-0 self-center" aria-hidden />
+                </button>
+              ))}
+              <RoleCard
+                icon={<Users className="h-6 w-6" />}
+                title="No preference"
+                desc="We'll match you with a tutor"
+                onClick={() => handleTutorChoice(undefined)}
+                disabled={loading}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground px-1">
+              Our tutors are high school students. Before lessons with a tutor other than the founder, a parent
+              approves them in Clarity.
+            </p>
+            {error && <p className="text-sm text-destructive text-center">{error}</p>}
+            <button
+              type="button"
+              onClick={() => setStep("role")}
+              className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground px-1"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+            </button>
           </div>
         )}
 

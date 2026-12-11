@@ -25,6 +25,7 @@ export interface User {
   lastName?: string | null;
   profileImageUrl?: string | null;
   role: UserRole;
+  isOwner?: boolean;
   createdAt?: string;
 }
 
@@ -217,10 +218,88 @@ export interface SetRoleResponse {
 
 export interface TutorSummary {
   id: string;
-  firstName?: string | null;
-  lastName?: string | null;
-  username?: string | null;
-  profileImageUrl?: string | null;
+  name: string;
+  profileImageUrl: string | null;
+  grade: string | null;
+  subjects: string | null;
+  bio: string | null;
+  isOwner: boolean;
+}
+
+export interface TutorProfileBody {
+  grade?: string | null;
+  subjects?: string | null;
+  bio?: string | null;
+}
+
+export interface FamilyTutor {
+  studentId: string;
+  studentName: string;
+  tutor: TutorSummary;
+  needsApproval: boolean;
+}
+
+export interface TeamTutor {
+  id: string;
+  name: string;
+  email: string | null;
+  profileImageUrl: string | null;
+  isOwner: boolean;
+  hasProfile: boolean;
+  studentCount: number;
+  upcomingCount: number;
+  hoursThisMonth: number;
+}
+
+export interface TeamStudent {
+  id: string;
+  name: string;
+  role: string;
+  tutorId: string;
+  tutorName: string;
+  needsApproval: boolean;
+}
+
+export interface TeamLesson {
+  id: number;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: string;
+  tutorId: string;
+  tutorName: string;
+  studentName: string;
+}
+
+export interface TeamOverview {
+  tutors: TeamTutor[];
+  students: TeamStudent[];
+  upcoming: TeamLesson[];
+}
+
+export interface AssignTutorBody {
+  tutorId: string;
+}
+
+export interface PayReportTutor {
+  tutorId: string;
+  tutorName: string;
+  lessons: number;
+  hours: number;
+}
+
+export interface PayReportLesson {
+  sessionId: number;
+  scheduledAt: string;
+  durationMinutes: number;
+  tutorId: string;
+  tutorName: string;
+  studentName: string;
+}
+
+export interface PayReport {
+  month: string;
+  tutors: PayReportTutor[];
+  lessons: PayReportLesson[];
 }
 
 export interface Submission {
@@ -456,6 +535,10 @@ export interface ApproveParentLinkResponse {
 export interface CreateParentLinkBody {
   studentEmail: string;
 }
+
+export type GetPayReportParams = {
+  month?: string;
+};
 
 export type ListSessionsParams = {
   studentId?: string;

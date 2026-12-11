@@ -11,6 +11,8 @@ import {
   Menu,
   TrendingUp,
   Video,
+  Users,
+  IdCard,
 } from "lucide-react";
 import {
   Sidebar,
@@ -41,6 +43,8 @@ import { PaymentBanner } from "@/components/payment-banner";
 import { SessionReminderBanner } from "@/components/session-reminder-banner";
 import { ParentLinkRequestsBanner } from "@/components/parent-link-requests-banner";
 import { PastSessionsBanner } from "@/components/past-sessions-check";
+import { TutorApprovalBanner } from "@/components/tutor-approval-banner";
+import { useIsOwner } from "@/hooks/use-is-owner";
 
 interface LayoutProps {
   children: ReactNode;
@@ -52,6 +56,7 @@ export function AppLayout({ children }: LayoutProps) {
   const [location] = useLocation();
 
   const isTutor = user?.role === "tutor";
+  const isOwner = useIsOwner();
 
   const isParent = user?.role === "parent";
 
@@ -73,6 +78,8 @@ export function AppLayout({ children }: LayoutProps) {
     { title: "Video Library", url: "/videos", icon: Video },
     { title: "Payments", url: "/payments", icon: CreditCard },
     { title: "Parent Reports", url: "/parent-reports", icon: ClipboardList },
+    ...(isOwner ? [{ title: "Team", url: "/team", icon: Users }] : []),
+    { title: "Tutor Profile", url: "/tutor-profile", icon: IdCard },
   ];
 
   const parentNav = [
@@ -225,6 +232,7 @@ export function AppLayout({ children }: LayoutProps) {
                 is always on screen. */}
             <div className={cn("max-w-5xl mx-auto h-full", location === "/chat" && "flex flex-col")}>
               <ParentLinkRequestsBanner />
+              <TutorApprovalBanner />
               <SessionReminderBanner />
               <PastSessionsBanner />
               <PaymentBanner />

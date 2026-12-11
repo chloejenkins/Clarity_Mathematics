@@ -28,7 +28,7 @@ export NODE_ENV=development   # the demo sign-in refuses to run in production mo
 export STATIC_DIR=/app/artifacts/tutor-hub/dist/public
 export UPLOADS_DIR=/tmp/uploads
 export CORS_ORIGINS="$SITE,http://localhost:$PORT"
-export TUTOR_EMAILS="${TUTOR_EMAILS:-tutor@claritymathematics.com}"
+export TUTOR_EMAILS="${TUTOR_EMAILS:-tutor@claritymathematics.com,jordan.lee@claritymathematics.com}"
 SERVER=/app/artifacts/api-server/dist/index.mjs
 
 echo "Adding demo data…"
