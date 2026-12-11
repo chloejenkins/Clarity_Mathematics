@@ -74,7 +74,9 @@ then update the route handler and any frontend callers — don't hand-edit files
   large external-package allowlist for native/unbundleable deps and a banner that polyfills
   `require`/`__dirname` for CJS deps pulled into the ESM bundle
 - Email notifications: `src/lib/notify.ts` sends emails through Resend after bookings, lesson
-  changes, homework, reviews, parent reports and unread chat messages. Off unless `RESEND_API_KEY`
+  changes (to the tutor and the family, with "Add to Google Calendar" links), homework, reviews,
+  parent reports and unread chat messages, plus a reminder an hour before each lesson
+  (`startLessonReminders`, a one-minute check that claims lessons via `reminder_sent_at`). Off unless `RESEND_API_KEY`
   is set (so tests, local dev and the preview never send); the `notify*` calls run after the response
   and make no DB queries when off, which keeps the `fakeDb` query queues in route tests unchanged
 - Health check: `GET /api/healthz` (used by Replit's production health check, see `artifact.toml`)
