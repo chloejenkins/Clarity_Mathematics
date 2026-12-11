@@ -229,6 +229,7 @@ router.patch("/sessions/:id", async (req: Request, res: Response) => {
         return;
       }
       updates.scheduledAt = newTime;
+      updates.reminderSentAt = null; // the moved lesson gets its own reminder
       if (newSlot) updates.durationMinutes = newSlot.durationMinutes;
     }
   }

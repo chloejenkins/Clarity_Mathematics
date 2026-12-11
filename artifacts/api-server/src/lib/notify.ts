@@ -1,5 +1,5 @@
-import { db, usersTable, parentStudentLinksTable, conversationParticipantsTable } from "@workspace/db";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { db, usersTable, parentStudentLinksTable, conversationParticipantsTable, tutoringSessionsTable } from "@workspace/db";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { logger } from "./logger";
 
 // Email notifications, sent through Resend (https://resend.com).
@@ -54,6 +54,33 @@ export interface EmailContent {
   lines: string[];
   buttonText: string;
   path: string;
+  /** An optional second link under the button, e.g. "Add to Google Calendar". */
+  extraLink?: { text: string; url: string };
+}
+
+function calendarStamp(d: Date): string {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+/**
+ * A link that opens Google Calendar with the lesson filled in, ready to save.
+ * No location: the lesson address is never published, only shared directly.
+ */
+export function googleCalendarUrl(lesson: {
+  title: string;
+  scheduledAt: Date | string;
+  durationMinutes?: number | null;
+  details?: string;
+}): string {
+  const start = new Date(lesson.scheduledAt);
+  const end = new Date(start.getTime() + (lesson.durationMinutes ?? 60) * 60_000);
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: lesson.title,
+    dates: `${calendarStamp(start)}/${calendarStamp(end)}`,
+    details: lesson.details ?? `Manage this lesson at ${appUrl("/")}`,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 export function renderEmail(c: EmailContent): { html: string; text: string } {
@@ -69,10 +96,16 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
     paragraphs +
     `<p style="margin:22px 0 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0071e3;` +
     `color:#ffffff;text-decoration:none;font-size:15px;font-weight:500;padding:10px 18px;border-radius:980px">` +
-    `${escapeHtml(c.buttonText)}</a></p></div>` +
+    `${escapeHtml(c.buttonText)}</a></p>` +
+    (c.extraLink
+      ? `<p style="margin:14px 0 0;font-size:15px"><a href="${escapeHtml(c.extraLink.url)}" ` +
+        `style="color:#0071e3;text-decoration:none">${escapeHtml(c.extraLink.text)}</a></p>`
+      : "") +
+    `</div>` +
     `<p style="max-width:480px;margin:14px auto 0;font-size:12px;color:#86868b;text-align:center">` +
     `You're getting this because you have a Clarity Mathematics account.</p></body></html>`;
-  const text = `${c.lines.join("\n\n")}\n\n${c.buttonText}: ${url}\n`;
+  const extra = c.extraLink ? `${c.extraLink.text}: ${c.extraLink.url}\n` : "";
+  const text = `${c.lines.join("\n\n")}\n\n${c.buttonText}: ${url}\n${extra}`;
   return { html, text };
 }
 
@@ -131,14 +164,33 @@ interface SessionLike {
   tutorId: string | null;
   studentId: string;
   scheduledAt: Date | string;
+  durationMinutes?: number | null;
   topic?: string | null;
 }
 
-/** A family booked one of the tutor's open times, or asked for a new time. */
+/** "Add to Google Calendar" for one side of a lesson. */
+function calendarLink(session: SessionLike, withWhom: string): { text: string; url: string } {
+  const topic = session.topic ? ` (${session.topic})` : "";
+  return {
+    text: "Add to Google Calendar",
+    url: googleCalendarUrl({
+      title: `Math lesson with ${withWhom}${topic}`,
+      scheduledAt: session.scheduledAt,
+      durationMinutes: session.durationMinutes,
+    }),
+  };
+}
+
+/**
+ * A family booked one of the tutor's open times, or asked for a new time.
+ * The tutor hears about it, and the family gets a confirmation (a booked
+ * time) or a "request sent" note (a request the tutor still has to approve).
+ */
 export function notifySessionBooked(session: SessionLike, opts: { request: boolean }): void {
   later("session-booked", async () => {
     const [student, tutor] = await Promise.all([usersByIds([session.studentId]), usersByIds([session.tutorId])]);
     const who = displayName(student[0]);
+    const tutorName = displayName(tutor[0]);
     const when = formatLessonTime(session.scheduledAt);
     const topic = session.topic ? ` (${session.topic})` : "";
     await sendEmail(emailsOf(tutor), opts.request
@@ -153,7 +205,34 @@ export function notifySessionBooked(session: SessionLike, opts: { request: boole
           lines: [`${who} booked a lesson on ${when}${topic}.`],
           buttonText: "Open schedule",
           path: "/",
+          extraLink: calendarLink(session, who),
         });
+
+    const family = await usersByIds(await familyIds(session.studentId));
+    for (const person of family) {
+      if (!person.email) continue;
+      const whose = person.id === session.studentId ? "Your" : `${who}'s`;
+      await sendEmail([person.email], opts.request
+        ? {
+            subject: `Lesson request sent: ${when}`,
+            lines: [
+              `${whose} request for a lesson on ${when}${topic} has been sent to ${tutorName}.`,
+              "You'll get another email once it's confirmed.",
+            ],
+            buttonText: "Open schedule",
+            path: "/",
+          }
+        : {
+            subject: `Lesson booked: ${when}`,
+            lines: [
+              `${whose} lesson with ${tutorName} on ${when}${topic} is booked.`,
+              "We'll send a reminder an hour before it starts.",
+            ],
+            buttonText: "Open schedule",
+            path: "/",
+            extraLink: calendarLink(session, tutorName),
+          });
+    }
   });
 }
 
@@ -183,8 +262,91 @@ export function notifySessionChanged(
       change === "approved" ? `${who} confirmed the lesson on ${when}.`
       : change === "cancelled" ? `${who} cancelled the lesson on ${when}.`
       : `${who} moved a lesson to ${when}.`;
-    await sendEmail(emailsOf(recipients, actorId), { subject, lines: [line], buttonText: "Open schedule", path: "/" });
+    const content: EmailContent = { subject, lines: [line], buttonText: "Open schedule", path: "/" };
+    if (change === "cancelled") {
+      await sendEmail(emailsOf(recipients, actorId), content);
+      return;
+    }
+    // A confirmed or moved lesson gets a calendar link, named for the other side.
+    const tutorRecipients = recipients.filter((u) => u.id === session.tutorId);
+    const familyRecipients = recipients.filter((u) => u.id !== session.tutorId);
+    if (tutorRecipients.length > 0) {
+      const [student] = await usersByIds([session.studentId]);
+      await sendEmail(emailsOf(tutorRecipients, actorId), { ...content, extraLink: calendarLink(session, displayName(student)) });
+    }
+    if (familyRecipients.length > 0) {
+      const tutorName = actorIsTutor ? who : displayName((await usersByIds([session.tutorId]))[0]);
+      await sendEmail(emailsOf(familyRecipients, actorId), { ...content, extraLink: calendarLink(session, tutorName) });
+    }
   });
+}
+
+/**
+ * Lesson reminders, an hour before each confirmed lesson, for the student and
+ * their parents. Sent once: the claim below sets reminder_sent_at in the same
+ * query that picks the lessons, so two checks can't both send one. Lessons
+ * booked less than an hour ahead are skipped, since the booking email has
+ * only just gone out.
+ */
+export async function sendDueLessonReminders(now = new Date()): Promise<number> {
+  if (!emailEnabled()) return 0;
+  const soon = new Date(now.getTime() + REMINDER_LEAD_MS);
+  const due = await db
+    .update(tutoringSessionsTable)
+    .set({ reminderSentAt: now })
+    .where(and(
+      eq(tutoringSessionsTable.status, "approved"),
+      isNull(tutoringSessionsTable.reminderSentAt),
+      gt(tutoringSessionsTable.scheduledAt, now),
+      lte(tutoringSessionsTable.scheduledAt, soon),
+      lte(tutoringSessionsTable.createdAt, sql`${tutoringSessionsTable.scheduledAt} - interval '1 hour'`),
+    ))
+    .returning();
+  for (const session of due) {
+    try {
+      const [tutor] = await usersByIds([session.tutorId]);
+      const family = await usersByIds(await familyIds(session.studentId));
+      const tutorName = displayName(tutor);
+      const student = family.find((u) => u.id === session.studentId);
+      const when = formatLessonTime(session.scheduledAt);
+      const topic = session.topic ? ` (${session.topic})` : "";
+      for (const person of family) {
+        if (!person.email) continue;
+        const whose = person.id === session.studentId ? "Your" : `${displayName(student)}'s`;
+        await sendEmail([person.email], {
+          subject: `Reminder: lesson at ${formatClock(session.scheduledAt)}`,
+          lines: [`${whose} lesson with ${tutorName} starts in about an hour, on ${when}${topic}.`],
+          buttonText: "Open schedule",
+          path: "/",
+        });
+      }
+    } catch (err) {
+      logger.error({ err, sessionId: session.id }, "Lesson reminder failed");
+    }
+  }
+  return due.length;
+}
+
+const REMINDER_LEAD_MS = 60 * 60 * 1000;
+const REMINDER_CHECK_MS = 60 * 1000;
+
+function formatClock(when: Date | string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: process.env.APP_TIMEZONE ?? "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(when));
+}
+
+/** Checks for due reminders once a minute. Does nothing without RESEND_API_KEY. */
+export function startLessonReminders(): void {
+  if (!emailEnabled()) return;
+  const tick = () => {
+    sendDueLessonReminders().catch((err) => logger.error({ err }, "Lesson reminder check failed"));
+  };
+  setInterval(tick, REMINDER_CHECK_MS).unref();
+  tick();
 }
 
 /** The tutor set new homework. */

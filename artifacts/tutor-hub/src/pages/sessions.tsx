@@ -24,8 +24,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, isToday, isTomorrow, parseISO } from "date-fns";
+import { googleCalendarUrl } from "@/lib/calendar";
 import {
   CalendarDays,
+  CalendarPlus,
   Clock,
   Plus,
   Trash2,
@@ -222,6 +224,22 @@ function AddSlotsDialog({ onAdded }: { onAdded: () => void }) {
 }
 
 // ─── Student: Book a Slot ─────────────────────────────────────────────────────
+/** Opens Google Calendar with the lesson filled in. */
+function AddToCalendar({ title, session }: { title: string; session: { scheduledAt: string; durationMinutes: number; topic?: string | null } }) {
+  const topic = session.topic ? ` (${session.topic})` : "";
+  return (
+    <Button asChild size="sm" variant="ghost" className="w-full rounded-xl text-primary">
+      <a
+        href={googleCalendarUrl({ title: `${title}${topic}`, scheduledAt: session.scheduledAt, durationMinutes: session.durationMinutes })}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <CalendarPlus className="h-4 w-4 mr-1.5" /> Add to Google Calendar
+      </a>
+    </Button>
+  );
+}
+
 function BookSlotDialog({ slot, onBooked, children = [] }: { slot: Slot; onBooked: () => void; children?: { id: string; name: string }[] }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -650,6 +668,7 @@ export default function SchedulePage() {
                             <div className="flex">
                               <RescheduleDialog session={{ id: session.id, scheduledAt: session.scheduledAt }} />
                             </div>
+                            <AddToCalendar title={`Math lesson with ${session.studentName}`} session={session} />
                           </div>
                         )}
                       </CardContent>
@@ -769,6 +788,9 @@ export default function SchedulePage() {
                             <div className="flex">
                               <RescheduleDialog session={{ id: session.id, scheduledAt: session.scheduledAt }} openSlots={unbooked} />
                             </div>
+                            {d.getTime() > Date.now() && (
+                              <AddToCalendar title={isParent ? `Math lesson: ${session.studentName}` : "Math lesson, Clarity Mathematics"} session={session} />
+                            )}
                             {d.getTime() > Date.now() && (
                               <Button size="sm" variant="outline" className="w-full rounded-xl text-destructive border-destructive/30 hover:bg-destructive/5" onClick={() => handleSessionStatus(session.id, "cancelled")}>
                                 Cancel Session

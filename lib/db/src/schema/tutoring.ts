@@ -11,6 +11,8 @@ export const tutoringSessionsTable = pgTable("tutoring_sessions", {
   topic: varchar("topic"),
   status: varchar("status").notNull().default("pending"),
   notes: text("notes"),
+  // When the "lesson in an hour" email went out; cleared when the lesson moves.
+  reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
