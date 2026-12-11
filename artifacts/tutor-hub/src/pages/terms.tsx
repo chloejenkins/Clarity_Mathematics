@@ -75,8 +75,8 @@ export default function TermsPage() {
 
           <Section title="4. Payments">
             <p>
-              Payment for sessions is made directly to the tutor outside the platform via Venmo or
-              Zelle. The platform records the amount, date, and status of payments for your reference
+              Payment for sessions is made directly to the tutor outside the platform via Venmo,
+              Zelle or Greenlight. The platform records the amount, date, and status of payments for your reference
               but does not process card or bank transactions. Fees for sessions are as communicated by
               the tutor and reflected in the platform.
             </p>

@@ -71,7 +71,7 @@ export default function PrivacyPage() {
               <li>
                 <strong className="text-muted-foreground">Payment records</strong>: the amount, date, and
                 status of payments for sessions. Payments themselves are made outside the platform
-                through Venmo or Zelle, so we do not collect or store card numbers or bank details.
+                through Venmo, Zelle or Greenlight, so we do not collect or store card numbers or bank details.
               </li>
             </ul>
           </Section>
