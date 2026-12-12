@@ -28,6 +28,11 @@ export const usersTable = pgTable("users", {
   tutorGrade: varchar("tutor_grade"),
   tutorSubjects: varchar("tutor_subjects"),
   tutorBio: text("tutor_bio"),
+  // How a tutor's families pay them (each tutor is paid directly). Shown only
+  // to that tutor's own families, on the Payments page.
+  payVenmo: varchar("pay_venmo"),
+  payZelle: varchar("pay_zelle"),
+  payGreenlight: varchar("pay_greenlight"),
   // On a student's row: when a parent approved the student's current tutor
   // (cleared whenever the tutor changes). Lessons with the owner need none.
   tutorApprovedAt: timestamp("tutor_approved_at", { withTimezone: true }),

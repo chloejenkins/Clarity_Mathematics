@@ -1,5 +1,5 @@
 import { Gift, Clock, RefreshCcw, Copy, CheckCircle, Wallet, Check, Loader2, Pencil, Receipt } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import {
   useMarkPaymentSent,
@@ -7,8 +7,12 @@ import {
   useMarkPaymentRefunded,
   useGetPaymentSettings,
   useUpdatePaymentSettings,
+  useListPayMethods,
+  useUpdateMyPayMethods,
   getListPaymentsQueryKey,
   getGetPaymentSettingsQueryKey,
+  getListPayMethodsQueryKey,
+  type TutorPayMethods,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePayments, type Payment } from "@/components/payment-banner";
@@ -17,11 +21,6 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useIsOwner } from "@/hooks/use-is-owner";
 import { format } from "date-fns";
-
-// Set this once the tutor's Venmo handle exists → enables the one-tap Venmo button.
-const VENMO_HANDLE = "Chloe-Jenkins-46";
-// Greenlight pay link (opens Greenlight with the tutor as the recipient).
-const GREENLIGHT_PAY_URL = "https://gl.me/u/CrLTqrkrCvKZ";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -223,11 +222,190 @@ function RateEditor() {
   );
 }
 
+const VENMO_ICON = (
+  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#008CFF]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+    <path d="M19.014 2.002c.394 1.18.569 2.398.569 3.95C19.583 11.2 14.72 18.3 10.8 22H3.985L1 3.23l6.02-.567 1.567 12.634c1.46-2.48 3.26-6.386 3.26-9.048 0-1.458-.25-2.449-.622-3.277l7.79-.97z"/>
+  </svg>
+);
+const ZELLE_ICON = (
+  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#6D1ED4]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+    <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.25 16.5H9.362l5.513-8.25H8.75v-1.5h8.138L11.375 15H17.25v1.5z"/>
+  </svg>
+);
+
+function MethodRow({ icon, tint, name, detail, action }: {
+  icon: ReactNode; tint: string; name: string; detail: ReactNode; action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3 min-h-14">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>{icon}</div>
+        <div className="min-w-0">
+          <p className="font-semibold text-foreground">{name}</p>
+          <div className="text-xs text-muted-foreground mt-0.5 flex items-center min-w-0">{detail}</div>
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+const PAY_LINK = "inline-flex items-center gap-2 text-white text-sm font-semibold px-4 h-9 rounded-lg transition-colors shrink-0";
+
+/** One tutor's Venmo / Zelle / Greenlight, as a family sees it. */
+function TutorMethods({ m, showPay }: { m: TutorPayMethods; showPay: boolean }) {
+  const none = !m.venmo && !m.zelle && !m.greenlight;
+  if (none) {
+    return (
+      <div className="bg-card rounded-xl p-5 text-sm text-muted-foreground">
+        {m.tutorName} hasn't added payment details yet. Ask them in the Chat tab how to pay.
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl bg-card overflow-hidden divide-y divide-border">
+      {m.venmo && (
+        <MethodRow
+          icon={VENMO_ICON}
+          tint="bg-[#008CFF]/10"
+          name="Venmo"
+          detail={<span className="truncate">@{m.venmo}</span>}
+          action={showPay && (
+            <a href={`https://venmo.com/u/${encodeURIComponent(m.venmo)}`} target="_blank" rel="noreferrer" className={`${PAY_LINK} bg-[#008CFF] hover:bg-[#0079e0]`}>
+              <Wallet className="h-4 w-4" /> Pay
+            </a>
+          )}
+        />
+      )}
+      {m.zelle && (
+        <MethodRow
+          icon={ZELLE_ICON}
+          tint="bg-[#6D1ED4]/10"
+          name="Zelle"
+          detail={<><span className="truncate">{m.zelle}</span><CopyButton text={m.zelle} /></>}
+        />
+      )}
+      {m.greenlight && (
+        <MethodRow
+          icon={<span className="text-[17px] font-bold text-[#00B259]" aria-hidden>G</span>}
+          tint="bg-[#00B259]/10"
+          name="Greenlight"
+          detail="Pay from the Greenlight app."
+          action={showPay && (
+            <a href={m.greenlight} target="_blank" rel="noreferrer" className={`${PAY_LINK} bg-[#00B259] hover:bg-[#009e4f]`}>
+              <Wallet className="h-4 w-4" /> Pay
+            </a>
+          )}
+        />
+      )}
+    </div>
+  );
+}
+
+function FamilyPayMethods() {
+  const { data } = useListPayMethods();
+  const list = data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <div className="space-y-3">
+      <p className="eyebrow">How to pay</p>
+      {list.map((m) => (
+        <div key={m.tutorId} className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {list.length > 1
+              ? <>Lessons with <span className="font-semibold text-foreground">{m.tutorName}</span> are paid to them:</>
+              : <>Payments go straight to your tutor, <span className="font-semibold text-foreground">{m.tutorName.replace(/\.$/, "")}</span>.</>}
+          </p>
+          <TutorMethods m={m} showPay />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A tutor's own payment details: what their families see, and a form to change it. */
+function MyPayMethods() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data } = useListPayMethods();
+  const mine = data?.[0];
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ venmo: "", zelle: "", greenlight: "" });
+
+  const save = useUpdateMyPayMethods({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListPayMethodsQueryKey() });
+        setEditing(false);
+        toast({ title: "Payment details saved" });
+      },
+      onError: (err: unknown) => {
+        const msg = (err as { data?: { error?: string } })?.data?.error;
+        toast({ title: "Couldn't save", description: msg ?? "Check the details and try again.", variant: "destructive" });
+      },
+    },
+  });
+
+  function startEditing() {
+    setForm({ venmo: mine?.venmo ?? "", zelle: mine?.zelle ?? "", greenlight: mine?.greenlight ?? "" });
+    setEditing(true);
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="eyebrow">Your payment details</p>
+        {!editing && mine && (
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg gap-1.5" onClick={startEditing}>
+            <Pencil className="h-3.5 w-3.5" /> Edit
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Your families pay you directly and see these on their Payments page. Only your own families see them.
+      </p>
+      {editing ? (
+        <form
+          className="bg-card rounded-xl p-4 space-y-3"
+          onSubmit={(e) => { e.preventDefault(); save.mutate({ data: form }); }}
+        >
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Venmo username</span>
+            <Input value={form.venmo} onChange={(e) => setForm({ ...form, venmo: e.target.value })} placeholder="e.g. Sam-Rivera-12" className="rounded-lg" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Zelle email or phone</span>
+            <Input value={form.zelle} onChange={(e) => setForm({ ...form, zelle: e.target.value })} placeholder="e.g. sam@example.com" className="rounded-lg" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Greenlight pay link</span>
+            <Input value={form.greenlight} onChange={(e) => setForm({ ...form, greenlight: e.target.value })} placeholder="https://gl.me/u/..." className="rounded-lg" />
+          </label>
+          <p className="text-xs text-muted-foreground">Leave any you don't use blank.</p>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" className="rounded-lg" disabled={save.isPending}>
+              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="rounded-lg" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </form>
+      ) : mine ? (
+        mine.venmo || mine.zelle || mine.greenlight ? (
+          <TutorMethods m={mine} showPay={false} />
+        ) : (
+          <div className="bg-card border border-dashed border-border rounded-xl p-5 text-sm text-muted-foreground">
+            Add your Venmo, Zelle or Greenlight so families know how to pay you.{" "}
+            <button className="font-semibold text-primary" onClick={startEditing}>Add details</button>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 export default function PaymentsPage() {
   const { user } = useAuth();
   const isTutor = user?.role === "tutor";
-  // Payments go to the owner, so only the owner confirms them.
-  const isOwner = useIsOwner();
   const { data: payments } = usePayments();
 
   const list = payments ?? [];
@@ -248,7 +426,7 @@ export default function PaymentsPage() {
         <div>
           <h1 className="page-title">Payments</h1>
           <p className="page-subtitle">
-            {isTutor ? "Charges per session, and payment confirmations." : "Pay after each session and mark it here."}
+            {isTutor ? "Families pay you directly. Confirm each payment when it arrives." : "Pay your tutor after each session and mark it here."}
           </p>
         </div>
         {isTutor && <RateEditor />}
@@ -289,105 +467,17 @@ export default function PaymentsPage() {
           </div>
         ) : (
           <div className="rounded-xl bg-card overflow-hidden divide-y divide-border">
-            {list.map((p) => <ChargeRow key={p.id} p={p} isTutor={isTutor} canConfirm={isTutor && isOwner} showStudent={isTutor || user?.role === "parent"} />)}
+            {list.map((p) => <ChargeRow key={p.id} p={p} isTutor={isTutor} canConfirm={isTutor} showStudent={isTutor || user?.role === "parent"} />)}
           </div>
         )}
         {!isTutor && outstanding.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            Pay using a method below, then tap <span className="font-medium">"Mark as paid"</span>.
+            Pay your tutor using a method below, then tap <span className="font-medium">"Mark as paid"</span>.
           </p>
         )}
       </div>
 
-      {/* Payment methods */}
-      <div className="space-y-3">
-        <p className="eyebrow">Payment Methods</p>
-
-        {/* Zelle */}
-        <div className="bg-card rounded-xl p-5">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="h-10 w-10 rounded-xl bg-[#6D1ED4]/10 flex items-center justify-center shrink-0">
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#6D1ED4]" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.25 16.5H9.362l5.513-8.25H8.75v-1.5h8.138L11.375 15H17.25v1.5z"/>
-              </svg>
-            </div>
-            <div>
-              <p className="font-semibold text-foreground">Zelle</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Copy a detail, then send in your bank's app.</p>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between bg-muted rounded-lg px-3 py-2">
-              <span className="text-xs text-muted-foreground">Email</span>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-foreground">chloejenkins@claritymathematics.com</span>
-                <CopyButton text="chloejenkins@claritymathematics.com" />
-              </div>
-            </div>
-            <div className="flex items-center justify-between bg-muted rounded-lg px-3 py-2">
-              <span className="text-xs text-muted-foreground">Phone</span>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-foreground">(862) 357-1374</span>
-                <CopyButton text="(862) 357-1374" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Venmo */}
-        <div className="bg-card rounded-xl p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#008CFF]/10 flex items-center justify-center shrink-0">
-                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#008CFF]" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M19.014 2.002c.394 1.18.569 2.398.569 3.95C19.583 11.2 14.72 18.3 10.8 22H3.985L1 3.23l6.02-.567 1.567 12.634c1.46-2.48 3.26-6.386 3.26-9.048 0-1.458-.25-2.449-.622-3.277l7.79-.97z"/>
-                </svg>
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Venmo</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {VENMO_HANDLE ? `@${VENMO_HANDLE}` : "Handle coming soon"}
-                </p>
-              </div>
-            </div>
-            {VENMO_HANDLE && !isTutor && (
-              <a
-                href={`https://venmo.com/u/${VENMO_HANDLE}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 bg-[#008CFF] hover:bg-[#0079e0] text-white text-sm font-semibold px-4 h-9 rounded-lg transition-colors"
-              >
-                <Wallet className="h-4 w-4" /> Pay
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* Greenlight */}
-        <div className="bg-card rounded-xl p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#00B259]/10 flex items-center justify-center shrink-0">
-                <span className="text-[17px] font-bold text-[#00B259]" aria-hidden>G</span>
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Greenlight</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Pay from the Greenlight app.</p>
-              </div>
-            </div>
-            {!isTutor && (
-              <a
-                href={GREENLIGHT_PAY_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 bg-[#00B259] hover:bg-[#009e4f] text-white text-sm font-semibold px-4 h-9 rounded-lg transition-colors"
-              >
-                <Wallet className="h-4 w-4" /> Pay
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
+      {isTutor ? <MyPayMethods /> : <FamilyPayMethods />}
 
       {/* Policy */}
       <div className="space-y-3">

@@ -68,8 +68,10 @@ then update the route handler and any frontend callers — don't hand-edit files
 - `src/routes/index.ts` mounts one router per resource (`sessions`, `messages`, `assignments`,
   `videos`, `users`, `availability`, `parentFeedback`, `parentLinks`, `health`)
 - Several tutors: the **owner** is the first tutor account (`ownerTutor()` in `src/lib/owner.ts`). Every
-  family pays the owner's `hourlyRate`, only the owner changes it and confirms payments, and the owner gets
-  `/team` (all tutors, students, reassigning, monthly pay report, `src/routes/team.ts`). Students and parents
+  family pays the owner's `hourlyRate` (only the owner changes it), but pays it straight to their own tutor:
+  each tutor sets their Venmo/Zelle/Greenlight (`users.pay_*`, `/payments/methods`), sees and confirms only
+  their own charges, and the owner takes no cut. The owner gets `/team` (all tutors, students, reassigning,
+  monthly earnings per tutor, `src/routes/team.ts`). Students and parents
   pick a tutor at sign-up (or the owner), see only their own tutor's open times, and a tutor other than the
   owner needs a linked parent's approval (`usersTable.tutorApprovedAt`, cleared on reassignment) before a
   student can book

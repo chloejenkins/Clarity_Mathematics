@@ -285,6 +285,12 @@ export interface PayReportTutor {
   tutorName: string;
   lessons: number;
   hours: number;
+  /** What families were charged for this month's lessons (and late-cancel or no-show fees), in whole dollars */
+  earned: number;
+  /** The part of earned that families have paid and the tutor confirmed */
+  paid: number;
+  /** The part of earned still waiting on a family or on the tutor's confirmation */
+  unpaid: number;
 }
 
 export interface PayReportLesson {
@@ -406,6 +412,7 @@ export interface Payment {
   refundDue: number;
   studentId: string;
   studentName: string;
+  tutorId: string;
   tutorName: string;
   sessionDate?: string | null;
   createdAt: string;
@@ -433,6 +440,23 @@ export interface PaymentSettings {
    * @maximum 100000
    */
   hourlyRate: number;
+}
+
+export interface PayMethods {
+  /** Venmo username, without the @ */
+  venmo: string | null;
+  /** Email or phone number for Zelle */
+  zelle: string | null;
+  /** Greenlight pay link (https://gl.me/...) */
+  greenlight: string | null;
+}
+
+export interface TutorPayMethods {
+  tutorId: string;
+  tutorName: string;
+  venmo: string | null;
+  zelle: string | null;
+  greenlight: string | null;
 }
 
 export type AvailabilitySlotIsBooked =

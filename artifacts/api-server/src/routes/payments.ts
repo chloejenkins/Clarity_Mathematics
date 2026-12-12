@@ -2,16 +2,15 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import { db, paymentsTable, tutoringSessionsTable, usersTable } from "@workspace/db";
 import { eq, inArray, desc } from "drizzle-orm";
 import { z } from "zod";
-import { freeSessionId, FREE_SESSION_DESCRIPTION } from "../lib/billing";
+import { ensurePayments } from "../lib/billing";
 import { linkedStudentIds, isSelfOrLinkedParent } from "../lib/family";
-import { ownerTutor, isOwner } from "../lib/owner";
+import { ownerTutor, tutorDisplayName } from "../lib/owner";
 
 const router: IRouter = Router();
 
 const DEFAULT_RATE = 40;
 
 type UserRow = typeof usersTable.$inferSelect;
-type SessionRow = typeof tutoringSessionsTable.$inferSelect;
 type PaymentRow = typeof paymentsTable.$inferSelect;
 
 function displayName(u: UserRow | undefined): string {
@@ -25,65 +24,6 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-
-/**
- * Ensure a payment row exists for each past, booked session in the set.
- * Idempotent, only creates charges that don't exist yet. The student's earliest
- * session is free (matches the "first session free" policy).
- */
-async function ensurePayments(sessions: SessionRow[]) {
-  const now = Date.now();
-  // Only booked sessions are billed: a request the tutor never approved, or a
-  // cancelled session, never becomes a charge.
-  const billable = sessions.filter(
-    (s) =>
-      s.studentId &&
-      s.scheduledAt &&
-      new Date(s.scheduledAt).getTime() < now &&
-      (s.status === "approved" || s.status === "completed"),
-  );
-  if (billable.length === 0) return;
-
-  const have = new Set(
-    (
-      await db
-        .select({ sessionId: paymentsTable.sessionId })
-        .from(paymentsTable)
-        .where(inArray(paymentsTable.sessionId, billable.map((s) => s.id)))
-    ).map((r) => r.sessionId),
-  );
-  const missing = billable.filter((s) => !have.has(s.id));
-  if (missing.length === 0) return;
-
-  // Every family pays the same price whichever tutor teaches: the owner's
-  // rate. A lesson with no tutor on it is billed to the owner.
-  const owner = await ownerTutor();
-  if (!owner) return; // no tutor to bill on behalf of
-  const rate = owner.hourlyRate ?? DEFAULT_RATE;
-
-  // Earliest non-cancelled session per student → free.
-  const firstByStudent = new Map<string, number>();
-  for (const sid of new Set(missing.map((s) => s.studentId))) {
-    const first = await freeSessionId(sid);
-    if (first !== undefined) firstByStudent.set(sid, first);
-  }
-
-  const rows = missing.map((s) => {
-    const isFirst = firstByStudent.get(s.studentId) === s.id;
-    const amount = isFirst ? 0 : Math.max(0, Math.round(((s.durationMinutes ?? 60) / 60) * rate));
-    return {
-      tutorId: s.tutorId ?? owner.id,
-      studentId: s.studentId,
-      sessionId: s.id,
-      amount,
-      description: isFirst ? FREE_SESSION_DESCRIPTION : (s.topic || "Tutoring session"),
-      status: amount === 0 ? "received" : "due",
-      receivedAt: amount === 0 ? new Date() : null,
-    };
-  });
-  // Another request may have billed some of these sessions since we looked.
-  await db.insert(paymentsTable).values(rows).onConflictDoNothing({ target: paymentsTable.sessionId });
-}
 
 async function hydrate(rows: PaymentRow[]) {
   if (rows.length === 0) return [];
@@ -101,6 +41,7 @@ async function hydrate(rows: PaymentRow[]) {
     refundDue: p.refundDue,
     studentId: p.studentId,
     studentName: displayName(userMap.get(p.studentId)),
+    tutorId: p.tutorId,
     tutorName: displayName(userMap.get(p.tutorId)),
     sessionDate: p.sessionId ? sessionMap.get(p.sessionId)?.scheduledAt ?? null : null,
     createdAt: p.createdAt,
@@ -112,18 +53,16 @@ async function hydrate(rows: PaymentRow[]) {
 // GET /payments, reconciles then returns the caller's charges.
 router.get("/payments", requireAuth, async (req: Request, res: Response) => {
   if (req.user!.role === "tutor") {
+    // Families pay each tutor directly, so every tutor (the owner too) sees
+    // only the charges for their own lessons. The owner's overview of every
+    // tutor's earnings is on the Team page.
     const sessions = await db.select().from(tutoringSessionsTable);
     await ensurePayments(sessions);
-    // Payments all go to the owner, who sees every charge. Other tutors see
-    // the charges for their own lessons.
-    const owner = await ownerTutor();
-    const rows = owner?.id === req.user!.id
-      ? await db.select().from(paymentsTable).orderBy(desc(paymentsTable.createdAt))
-      : await db
-        .select()
-        .from(paymentsTable)
-        .where(eq(paymentsTable.tutorId, req.user!.id))
-        .orderBy(desc(paymentsTable.createdAt));
+    const rows = await db
+      .select()
+      .from(paymentsTable)
+      .where(eq(paymentsTable.tutorId, req.user!.id))
+      .orderBy(desc(paymentsTable.createdAt));
     res.json(await hydrate(rows));
   } else if (req.user!.role === "parent") {
     // Parents see (and can pay) their linked children's charges, plus their
@@ -181,8 +120,8 @@ router.post("/payments/:id/mark-received", requireAuth, async (req: Request, res
   const id = Number(req.params.id);
   const [p] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  // Money goes to the owner, so only the owner confirms it.
-  if (!(await isOwner(req.user!.id))) { res.status(403).json({ error: "Only the owner can confirm payments" }); return; }
+  // Families pay their tutor directly, so only that tutor confirms it.
+  if (p.tutorId !== req.user!.id) { res.status(403).json({ error: "Only the student's tutor can confirm this" }); return; }
   const [updated] = await db
     .update(paymentsTable)
     .set({ status: "received", receivedAt: new Date() })
@@ -197,8 +136,8 @@ router.post("/payments/:id/mark-refunded", requireAuth, async (req: Request, res
   const id = Number(req.params.id);
   const [p] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  // Money goes to the owner, so only the owner confirms it.
-  if (!(await isOwner(req.user!.id))) { res.status(403).json({ error: "Only the owner can confirm payments" }); return; }
+  // Families pay their tutor directly, so only that tutor confirms it.
+  if (p.tutorId !== req.user!.id) { res.status(403).json({ error: "Only the student's tutor can confirm this" }); return; }
   const [updated] = await db
     .update(paymentsTable)
     .set({ status: "refunded", refundDue: 0 })
@@ -207,8 +146,75 @@ router.post("/payments/:id/mark-refunded", requireAuth, async (req: Request, res
   res.json(updated);
 });
 
+// How families pay each tutor. Until the owner fills in her own, families
+// see the details she used before every tutor had their own.
+const OWNER_DEFAULT_METHODS = {
+  venmo: "Chloe-Jenkins-46",
+  zelle: "chloejenkins@claritymathematics.com",
+  greenlight: "https://gl.me/u/CrLTqrkrCvKZ",
+};
+
+function payMethods(t: UserRow, ownerId: string | undefined) {
+  if (t.id === ownerId && !t.payVenmo && !t.payZelle && !t.payGreenlight) return OWNER_DEFAULT_METHODS;
+  return { venmo: t.payVenmo ?? null, zelle: t.payZelle ?? null, greenlight: t.payGreenlight ?? null };
+}
+
+// GET /payments/methods: a tutor gets their own; a student or parent gets
+// those of each tutor they have, or have charges from.
+router.get("/payments/methods", requireAuth, async (req: Request, res: Response) => {
+  const owner = await ownerTutor();
+  let tutorIds: string[];
+  if (req.user!.role === "tutor") {
+    tutorIds = [req.user!.id];
+  } else {
+    const studentIds = req.user!.role === "parent"
+      ? Array.from(new Set([req.user!.id, ...(await linkedStudentIds(req.user!.id))]))
+      : [req.user!.id];
+    const [students, charges] = await Promise.all([
+      db.select().from(usersTable).where(inArray(usersTable.id, studentIds)),
+      db.select({ tutorId: paymentsTable.tutorId }).from(paymentsTable).where(inArray(paymentsTable.studentId, studentIds)),
+    ]);
+    const assigned = students.map((s) => s.tutorId ?? owner?.id);
+    tutorIds = Array.from(new Set([...assigned, ...charges.map((c) => c.tutorId)].filter((v): v is string => Boolean(v))));
+  }
+  if (tutorIds.length === 0) { res.json([]); return; }
+  const tutors = await db.select().from(usersTable).where(inArray(usersTable.id, tutorIds));
+  res.json(
+    tutors
+      .filter((t) => t.role === "tutor")
+      .map((t) => ({ tutorId: t.id, tutorName: tutorDisplayName(t), ...payMethods(t, owner?.id) })),
+  );
+});
+
+const blankToNull = (v: string | null | undefined) => (v && v.trim().length > 0 ? v.trim() : null);
+const PayMethodsBody = z.object({
+  venmo: z.string().max(60).nullable().optional()
+    .transform((v) => blankToNull(v?.replace(/^\s*@/, "")))
+    .refine((v) => v === null || /^[A-Za-z0-9_-]+$/.test(v), "Venmo username can only have letters, numbers, - and _"),
+  zelle: z.string().max(120).nullable().optional().transform(blankToNull),
+  greenlight: z.string().max(200).nullable().optional().transform(blankToNull)
+    .refine((v) => v === null || /^https:\/\/[^\s]+$/.test(v), "Greenlight link must start with https://"),
+});
+
+// PUT /payments/my-methods: a tutor sets how their families pay them.
+router.put("/payments/my-methods", requireAuth, async (req: Request, res: Response) => {
+  if (req.user!.role !== "tutor") { res.status(403).json({ error: "Tutors only" }); return; }
+  const parsed = PayMethodsBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid payment details" });
+    return;
+  }
+  const { venmo, zelle, greenlight } = parsed.data;
+  await db
+    .update(usersTable)
+    .set({ payVenmo: venmo, payZelle: zelle, payGreenlight: greenlight })
+    .where(eq(usersTable.id, req.user!.id));
+  res.json({ venmo, zelle, greenlight });
+});
+
 // Lesson price settings. There is one price for the whole business, stored
-// as the owner's rate; only the owner can change it.
+// as the owner's rate; only the owner can change it. Each tutor keeps all of
+// what their families pay them.
 router.get("/payments/settings", requireAuth, async (_req: Request, res: Response) => {
   const owner = await ownerTutor();
   res.json({ hourlyRate: owner?.hourlyRate ?? DEFAULT_RATE });

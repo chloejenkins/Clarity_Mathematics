@@ -1,9 +1,11 @@
 // The owner's view of the whole business: every tutor, every student and who
-// teaches them, upcoming lessons across all tutors, and a monthly pay report.
+// teaches them, upcoming lessons across all tutors, and each tutor's monthly
+// earnings (families pay tutors directly; the owner takes no cut).
 // Only the owner (the first tutor account) can use these.
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { db, usersTable, tutoringSessionsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, usersTable, tutoringSessionsTable, paymentsTable } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
+import { ensurePayments } from "../lib/billing";
 import { z } from "zod";
 import { ownerTutor, needsTutorApproval } from "../lib/owner";
 
@@ -137,7 +139,10 @@ router.put("/team/students/:id/tutor", requireOwner, async (req: Request, res: R
 
 const MonthQuery = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
-// GET /team/pay-report?month=YYYY-MM, lessons taught and hours per tutor.
+// GET /team/pay-report?month=YYYY-MM, each tutor's lessons, hours and
+// earnings for the month. Earnings are what families were charged for that
+// month's lessons, including late-cancel and no-show fees; the money goes
+// straight to the tutor.
 router.get("/team/pay-report", requireOwner, async (req: Request, res: Response) => {
   const owner = res.locals.owner as UserRow;
   const month = MonthQuery.safeParse(req.query.month ?? monthKey(new Date()));
@@ -150,8 +155,16 @@ router.get("/team/pay-report", requireOwner, async (req: Request, res: Response)
   const userMap = new Map(users.map((u) => [u.id, u]));
   const now = Date.now();
 
-  const lessons = sessions
-    .filter((s) => wasTaught(s, now) && monthKey(new Date(s.scheduledAt)) === month.data)
+  const inMonth = sessions.filter((s) => s.scheduledAt && monthKey(new Date(s.scheduledAt)) === month.data);
+  // Charges are created the first time anyone opens Payments after a
+  // lesson; make sure this month's exist before adding them up.
+  await ensurePayments(inMonth);
+  const charges = inMonth.length
+    ? await db.select().from(paymentsTable).where(inArray(paymentsTable.sessionId, inMonth.map((s) => s.id)))
+    : [];
+
+  const lessons = inMonth
+    .filter((s) => wasTaught(s, now))
     .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
     .map((s) => ({
       sessionId: s.id,
@@ -167,11 +180,16 @@ router.get("/team/pay-report", requireOwner, async (req: Request, res: Response)
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
     .map((t) => {
       const mine = lessons.filter((l) => l.tutorId === t.id);
+      const myCharges = charges.filter((c) => c.tutorId === t.id && c.status !== "void");
+      const total = (list: typeof myCharges) => list.reduce((sum, c) => sum + c.amount, 0);
       return {
         tutorId: t.id,
         tutorName: fullName(t),
         lessons: mine.length,
         hours: mine.reduce((sum, l) => sum + l.durationMinutes, 0) / 60,
+        earned: total(myCharges),
+        paid: total(myCharges.filter((c) => c.status !== "due" && c.status !== "sent")),
+        unpaid: total(myCharges.filter((c) => c.status === "due" || c.status === "sent")),
       };
     });
 
