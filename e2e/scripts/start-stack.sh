@@ -15,7 +15,7 @@ case "$DATABASE_URL" in
 esac
 
 export NODE_ENV=development
-export TUTOR_EMAILS="${TUTOR_EMAILS:-tutor@claritymathematics.com}"
+export TUTOR_EMAILS="${TUTOR_EMAILS:-tutor@claritymathematics.com,jordan.lee@claritymathematics.com}"
 
 "$ROOT/e2e/scripts/stop-stack.sh" >/dev/null 2>&1 || true
 

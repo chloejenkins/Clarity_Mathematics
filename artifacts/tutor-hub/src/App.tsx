@@ -21,6 +21,8 @@ import ParentFeedbackViewPage from "@/pages/parent-feedback-view";
 import OnboardingPage from "@/pages/onboarding";
 import PrivacyPage from "@/pages/privacy";
 import TermsPage from "@/pages/terms";
+import TeamPage from "@/pages/team";
+import TutorProfilePage from "@/pages/tutor-profile";
 
 const queryClient = new QueryClient();
 
@@ -140,6 +142,8 @@ function Router() {
       <Route path="/payments"><ProtectedRoute component={PaymentsPage} /></Route>
       <Route path="/parent-reports"><ProtectedRoute component={ParentReportsPage} /></Route>
       <Route path="/parent-feedback"><ProtectedRoute component={ParentFeedbackViewPage} roles={["parent"]} /></Route>
+      <Route path="/team"><ProtectedRoute component={TeamPage} roles={["tutor"]} /></Route>
+      <Route path="/tutor-profile"><ProtectedRoute component={TutorProfilePage} roles={["tutor"]} /></Route>
       <Route path="/onboarding"><OnboardingPage /></Route>
       <Route path="/about"><AboutPage /></Route>
       <Route path="/privacy"><PrivacyPage /></Route>

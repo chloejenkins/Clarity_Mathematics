@@ -67,6 +67,12 @@ then update the route handler and any frontend callers — don't hand-edit files
   `publicMetadata` so the frontend can read it off the Clerk user object without an extra API call
 - `src/routes/index.ts` mounts one router per resource (`sessions`, `messages`, `assignments`,
   `videos`, `users`, `availability`, `parentFeedback`, `parentLinks`, `health`)
+- Several tutors: the **owner** is the first tutor account (`ownerTutor()` in `src/lib/owner.ts`). Every
+  family pays the owner's `hourlyRate`, only the owner changes it and confirms payments, and the owner gets
+  `/team` (all tutors, students, reassigning, monthly pay report, `src/routes/team.ts`). Students and parents
+  pick a tutor at sign-up (or the owner), see only their own tutor's open times, and a tutor other than the
+  owner needs a linked parent's approval (`usersTable.tutorApprovedAt`, cleared on reassignment) before a
+  student can book
 - Auth is Clerk-only; the old Replit-OIDC session helpers (`src/lib/auth.ts`) have been removed
 - Auth model: Clerk is the identity provider; `role` (`tutor` | `student` | `parent` | `pending`) and
   `tutorId` are app-level state stored in Postgres and synced into Clerk `publicMetadata`

@@ -27,6 +27,7 @@ export const GetCurrentAuthUserResponse = zod.object({
       lastName: zod.string().nullish(),
       profileImageUrl: zod.string().nullish(),
       role: zod.enum(["tutor", "student", "parent", "pending"]),
+      isOwner: zod.boolean().optional(),
       createdAt: zod.date().optional(),
     })
     .optional(),
@@ -64,21 +65,170 @@ export const ListUsersResponseItem = zod.object({
   lastName: zod.string().nullish(),
   profileImageUrl: zod.string().nullish(),
   role: zod.enum(["tutor", "student", "parent", "pending"]),
+  isOwner: zod.boolean().optional(),
   createdAt: zod.date().optional(),
 });
 export const ListUsersResponse = zod.array(ListUsersResponseItem);
 
 /**
- * @summary List tutors (for onboarding)
+ * @summary List tutor profiles (for families choosing a tutor)
  */
 export const ListTutorsResponseItem = zod.object({
   id: zod.string(),
-  firstName: zod.string().nullish(),
-  lastName: zod.string().nullish(),
-  username: zod.string().nullish(),
-  profileImageUrl: zod.string().nullish(),
+  name: zod.string(),
+  profileImageUrl: zod.string().nullable(),
+  grade: zod.string().nullable(),
+  subjects: zod.string().nullable(),
+  bio: zod.string().nullable(),
+  isOwner: zod.boolean(),
 });
 export const ListTutorsResponse = zod.array(ListTutorsResponseItem);
+
+/**
+ * @summary The signed-in tutor's public profile
+ */
+export const GetMyTutorProfileResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  profileImageUrl: zod.string().nullable(),
+  grade: zod.string().nullable(),
+  subjects: zod.string().nullable(),
+  bio: zod.string().nullable(),
+  isOwner: zod.boolean(),
+});
+
+/**
+ * @summary Edit the signed-in tutor's public profile
+ */
+export const UpdateMyTutorProfileBody = zod.object({
+  grade: zod.string().nullish(),
+  subjects: zod.string().nullish(),
+  bio: zod.string().nullish(),
+});
+
+export const UpdateMyTutorProfileResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  profileImageUrl: zod.string().nullable(),
+  grade: zod.string().nullable(),
+  subjects: zod.string().nullable(),
+  bio: zod.string().nullable(),
+  isOwner: zod.boolean(),
+});
+
+/**
+ * @summary The tutor of each of the family's students, and whether a parent still needs to approve them
+ */
+export const ListMyTutorsResponseItem = zod.object({
+  studentId: zod.string(),
+  studentName: zod.string(),
+  tutor: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    profileImageUrl: zod.string().nullable(),
+    grade: zod.string().nullable(),
+    subjects: zod.string().nullable(),
+    bio: zod.string().nullable(),
+    isOwner: zod.boolean(),
+  }),
+  needsApproval: zod.boolean(),
+});
+export const ListMyTutorsResponse = zod.array(ListMyTutorsResponseItem);
+
+/**
+ * @summary A linked parent approves their child's tutor
+ */
+export const ApproveTutorParams = zod.object({
+  studentId: zod.coerce.string(),
+});
+
+export const ApproveTutorResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary All tutors, students and upcoming lessons (owner only)
+ */
+export const GetTeamOverviewResponse = zod.object({
+  tutors: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      email: zod.string().nullable(),
+      profileImageUrl: zod.string().nullable(),
+      isOwner: zod.boolean(),
+      hasProfile: zod.boolean(),
+      studentCount: zod.number(),
+      upcomingCount: zod.number(),
+      hoursThisMonth: zod.number(),
+    }),
+  ),
+  students: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      role: zod.string(),
+      tutorId: zod.string(),
+      tutorName: zod.string(),
+      needsApproval: zod.boolean(),
+    }),
+  ),
+  upcoming: zod.array(
+    zod.object({
+      id: zod.number(),
+      scheduledAt: zod.date(),
+      durationMinutes: zod.number(),
+      status: zod.string(),
+      tutorId: zod.string(),
+      tutorName: zod.string(),
+      studentName: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Move a student to another tutor (owner only)
+ */
+export const AssignStudentTutorParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AssignStudentTutorBody = zod.object({
+  tutorId: zod.string(),
+});
+
+export const AssignStudentTutorResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Lessons taught and hours per tutor for a month (owner only)
+ */
+export const GetPayReportQueryParams = zod.object({
+  month: zod.coerce.string().optional(),
+});
+
+export const GetPayReportResponse = zod.object({
+  month: zod.string(),
+  tutors: zod.array(
+    zod.object({
+      tutorId: zod.string(),
+      tutorName: zod.string(),
+      lessons: zod.number(),
+      hours: zod.number(),
+    }),
+  ),
+  lessons: zod.array(
+    zod.object({
+      sessionId: zod.number(),
+      scheduledAt: zod.date(),
+      durationMinutes: zod.number(),
+      tutorId: zod.string(),
+      tutorName: zod.string(),
+      studentName: zod.string(),
+    }),
+  ),
+});
 
 /**
  * @summary List tutoring sessions

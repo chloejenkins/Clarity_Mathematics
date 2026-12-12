@@ -140,7 +140,14 @@ describe("parents act for their linked child", () => {
   const slot = { id: 9, tutorId: tutorA.id, startsAt: inTwoDays(), durationMinutes: 60, isBooked: "false", topic: null };
 
   it("files a booking under their only child", async () => {
-    fakeDb.queue([slot], [{ studentId: studentA.id }], [session()], []);
+    fakeDb.queue(
+      [slot],
+      [{ studentId: studentA.id }],
+      [{ id: studentA.id, tutorId: tutorA.id, tutorApprovedAt: null }], // the student
+      [{ id: tutorA.id }], // owner
+      [session()],
+      [],
+    );
     const res = await request(testApp(availabilityRouter, parentA)).post("/api/availability/9/book").send({});
     expect(res.status).toBe(201);
     expect(fakeDb.payloads[0]).toMatchObject({ studentId: studentA.id });
@@ -207,7 +214,12 @@ describe("assignments", () => {
 
 describe("POST /sessions", () => {
   it("accepts an ISO date string", async () => {
-    fakeDb.queue([session({ status: "pending" })], [{ id: studentA.id }]);
+    fakeDb.queue(
+      [{ id: studentA.id, tutorId: tutorA.id, tutorApprovedAt: null }], // the student
+      [{ id: tutorA.id }], // owner
+      [session({ status: "pending" })],
+      [{ id: studentA.id }],
+    );
     const res = await request(testApp(sessionsRouter, studentA))
       .post("/api/sessions")
       .send({ scheduledAt: "2026-12-01T15:00:00.000Z", durationMinutes: 60 });

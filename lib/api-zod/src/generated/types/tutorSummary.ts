@@ -8,8 +8,10 @@
 
 export interface TutorSummary {
   id: string;
-  firstName?: string | null;
-  lastName?: string | null;
-  username?: string | null;
-  profileImageUrl?: string | null;
+  name: string;
+  profileImageUrl: string | null;
+  grade: string | null;
+  subjects: string | null;
+  bio: string | null;
+  isOwner: boolean;
 }

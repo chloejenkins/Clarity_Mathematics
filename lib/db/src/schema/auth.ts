@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const sessionsTable = pgTable(
@@ -23,6 +23,15 @@ export const usersTable = pgTable("users", {
   role: varchar("role").notNull().default("student"),
   tutorId: varchar("tutor_id"),
   hourlyRate: integer("hourly_rate").notNull().default(40), // tutor's rate in whole dollars
+  // A tutor's public profile, shown to families choosing or approving a tutor.
+  // Never holds contact details or where the tutor lives.
+  tutorGrade: varchar("tutor_grade"),
+  tutorSubjects: varchar("tutor_subjects"),
+  tutorBio: text("tutor_bio"),
+  // On a student's row: when a parent approved the student's current tutor
+  // (cleared whenever the tutor changes). Lessons with the owner need none.
+  tutorApprovedAt: timestamp("tutor_approved_at", { withTimezone: true }),
+  tutorApprovedBy: varchar("tutor_approved_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

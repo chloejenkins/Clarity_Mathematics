@@ -3,6 +3,7 @@ import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { strictRateLimiter } from "../middlewares/rateLimit";
+import { ownerTutor } from "../lib/owner";
 
 const router: IRouter = Router();
 
@@ -66,6 +67,7 @@ router.get("/auth/user", async (req: Request, res: Response) => {
         lastName: dbUser.lastName,
         profileImageUrl: dbUser.profileImageUrl,
         role: dbUser.role,
+        isOwner: dbUser.role === "tutor" && (await ownerTutor())?.id === dbUser.id,
       },
     });
   } catch (err) {

@@ -1,6 +1,6 @@
 // Fills the local test database with a small, realistic tutoring practice so
-// every page of the site has something on it: a tutor, three students, a
-// parent, past and upcoming lessons, open times, homework (set, handed in and
+// every page of the site has something on it: the owner tutor, a second tutor,
+// four students, two parents, past and upcoming lessons, open times, homework (set, handed in and
 // marked), chats, videos, parent reports and payments in every state.
 //
 // Everything goes through the real API as each person (via the fake Clerk
@@ -25,6 +25,9 @@ const people = {
   maya: { id: "user_demo_maya", email: "maya.patel@e2e.test", firstName: "Maya", lastName: "Patel", ip: "10.9.0.3" },
   leo: { id: "user_demo_leo", email: "leo.garcia@e2e.test", firstName: "Leo", lastName: "Garcia", ip: "10.9.0.4" },
   parent: { id: "user_e2e_parent", email: "pat.parent@e2e.test", firstName: "Pat", lastName: "Carter", ip: "10.9.0.5" },
+  jordan: { id: "user_demo_jordan", email: "jordan.lee@claritymathematics.com", firstName: "Jordan", lastName: "Lee", ip: "10.9.0.6" },
+  ava: { id: "user_demo_ava", email: "ava.brooks@e2e.test", firstName: "Ava", lastName: "Brooks", ip: "10.9.0.7" },
+  rosa: { id: "user_demo_rosa", email: "rosa.brooks@e2e.test", firstName: "Rosa", lastName: "Brooks", ip: "10.9.0.8" },
 } satisfies Record<string, Person>;
 
 function token(p: Person): string {
@@ -64,13 +67,28 @@ async function main() {
   const reset = await fetch(`${API}/api/__e2e/reset`, { method: "POST" });
   if (!reset.ok) throw new Error("Could not reach the local API. Is the stack running (e2e/scripts/start-stack.sh)?");
 
-  const { tutor, sam, maya, leo, parent } = people;
+  const { tutor, sam, maya, leo, parent, jordan, ava, rosa } = people;
 
   console.log("Creating people…");
   await call(tutor, "POST", "/api/auth/set-role", { role: "tutor" });
   for (const s of [sam, maya, leo]) await call(s, "POST", "/api/auth/set-role", { role: "student", tutorId: tutor.id });
   await call(parent, "POST", "/api/auth/set-role", { role: "parent", tutorId: tutor.id });
   await call(tutor, "PUT", "/api/payments/settings", { hourlyRate: 45 });
+
+  // A second tutor, created after Chloé so Chloé stays the owner. Ava picked
+  // Jordan at sign-up, and her parent Rosa has approved Jordan.
+  console.log("Adding a second tutor…");
+  await call(jordan, "POST", "/api/auth/set-role", { role: "tutor" });
+  await call(jordan, "PUT", "/api/users/me/tutor-profile", {
+    grade: "11th grade",
+    subjects: "Pre-algebra, Algebra I",
+    bio: "I love showing younger students that math is a puzzle, not a chore. Patient with mistakes.",
+  });
+  await call(ava, "POST", "/api/auth/set-role", { role: "student", tutorId: jordan.id });
+  await call(rosa, "POST", "/api/auth/set-role", { role: "parent", tutorId: jordan.id });
+  const avaLink = await call(rosa, "POST", "/api/parent-links", { studentEmail: ava.email });
+  await call(ava, "POST", `/api/parent-links/${avaLink.id}/approve`);
+  await call(rosa, "POST", `/api/users/${ava.id}/approve-tutor`);
 
   console.log("Linking Pat to Sam…");
   const link = await call(parent, "POST", "/api/parent-links", { studentEmail: sam.email });
@@ -102,6 +120,15 @@ async function main() {
       await call(tutor, "PATCH", `/api/sessions/${s.id}`, { status: p.status, ...(p.notes ? { notes: p.notes } : {}) });
     }
   }
+
+  const avaPast = await call(ava, "POST", "/api/sessions", { scheduledAt: at(-4, 17), durationMinutes: 60, topic: "Integers and negative numbers" });
+  await call(jordan, "PATCH", `/api/sessions/${avaPast.id}`, { status: "completed", notes: "Good first lesson. Adding negatives is solid." });
+  const avaNext = await call(ava, "POST", "/api/sessions", { scheduledAt: at(3, 17), durationMinutes: 60, topic: "One-step equations" });
+  await call(jordan, "PATCH", `/api/sessions/${avaNext.id}`, { status: "approved" });
+  await call(jordan, "POST", "/api/availability", [
+    { startsAt: at(5, 16), durationMinutes: 60 },
+    { startsAt: at(7, 16), durationMinutes: 60 },
+  ]);
 
   console.log("Posting open times…");
   const slots = await call(tutor, "POST", "/api/availability", [

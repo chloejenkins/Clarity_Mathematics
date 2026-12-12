@@ -261,6 +261,11 @@ function BookSlotDialog({ slot, onBooked, children = [] }: { slot: Slot; onBooke
         toast({ title: "This slot was just booked by someone else", variant: "destructive" });
         return;
       }
+      const err = e as { status?: number; data?: { error?: string } };
+      if (err.status === 403 && err.data?.error) {
+        toast({ title: "Can't book this time", description: err.data.error, variant: "destructive" });
+        return;
+      }
       toast({ title: "Failed to book session", variant: "destructive" });
     } finally {
       setLoading(false);
