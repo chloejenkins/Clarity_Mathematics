@@ -1,5 +1,5 @@
 import { db, paymentsTable, tutoringSessionsTable, usersTable } from "@workspace/db";
-import { eq, ne, and, or, gt, asc } from "drizzle-orm";
+import { eq, ne, and, or, gt, asc, inArray } from "drizzle-orm";
 import { ownerTutor } from "./owner";
 
 const DEFAULT_RATE = 40;
@@ -208,4 +208,63 @@ export async function voidDeletedSessionCharge(session: SessionRow): Promise<voi
       .where(eq(paymentsTable.id, charge.id));
   }
   await moveFreeCredit(session.studentId);
+}
+
+/**
+ * Ensure a payment row exists for each past, booked session in the set.
+ * Idempotent, only creates charges that don't exist yet. The student's earliest
+ * session is free (matches the "first session free" policy).
+ */
+export async function ensurePayments(sessions: SessionRow[]) {
+  const now = Date.now();
+  // Only booked sessions are billed: a request the tutor never approved, or a
+  // cancelled session, never becomes a charge.
+  const billable = sessions.filter(
+    (s) =>
+      s.studentId &&
+      s.scheduledAt &&
+      new Date(s.scheduledAt).getTime() < now &&
+      (s.status === "approved" || s.status === "completed"),
+  );
+  if (billable.length === 0) return;
+
+  const have = new Set(
+    (
+      await db
+        .select({ sessionId: paymentsTable.sessionId })
+        .from(paymentsTable)
+        .where(inArray(paymentsTable.sessionId, billable.map((s) => s.id)))
+    ).map((r) => r.sessionId),
+  );
+  const missing = billable.filter((s) => !have.has(s.id));
+  if (missing.length === 0) return;
+
+  // Every family pays the same price whichever tutor teaches: the owner's
+  // rate. A lesson with no tutor on it is billed to the owner.
+  const owner = await ownerTutor();
+  if (!owner) return; // no tutor to bill on behalf of
+  const rate = owner.hourlyRate ?? DEFAULT_RATE;
+
+  // Earliest non-cancelled session per student → free.
+  const firstByStudent = new Map<string, number>();
+  for (const sid of new Set(missing.map((s) => s.studentId))) {
+    const first = await freeSessionId(sid);
+    if (first !== undefined) firstByStudent.set(sid, first);
+  }
+
+  const rows = missing.map((s) => {
+    const isFirst = firstByStudent.get(s.studentId) === s.id;
+    const amount = isFirst ? 0 : Math.max(0, Math.round(((s.durationMinutes ?? 60) / 60) * rate));
+    return {
+      tutorId: s.tutorId ?? owner.id,
+      studentId: s.studentId,
+      sessionId: s.id,
+      amount,
+      description: isFirst ? FREE_SESSION_DESCRIPTION : (s.topic || "Tutoring session"),
+      status: amount === 0 ? "received" : "due",
+      receivedAt: amount === 0 ? new Date() : null,
+    };
+  });
+  // Another request may have billed some of these sessions since we looked.
+  await db.insert(paymentsTable).values(rows).onConflictDoNothing({ target: paymentsTable.sessionId });
 }
