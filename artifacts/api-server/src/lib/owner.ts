@@ -61,3 +61,12 @@ export function publicTutorProfile(u: UserRow, ownerId: string | undefined) {
     isOwner: u.id === ownerId,
   };
 }
+
+/** A tutor has filled in a profile and at least one way to be paid, so families can pick them. */
+export function isReadyForFamilies(
+  u: Pick<UserRow, "tutorGrade" | "tutorSubjects" | "tutorBio" | "payVenmo" | "payZelle" | "payGreenlight">,
+): boolean {
+  const hasProfile = Boolean(u.tutorGrade || u.tutorSubjects || u.tutorBio);
+  const canBePaid = Boolean(u.payVenmo || u.payZelle || u.payGreenlight);
+  return hasProfile && canBePaid;
+}
