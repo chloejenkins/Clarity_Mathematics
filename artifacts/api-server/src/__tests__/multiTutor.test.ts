@@ -154,13 +154,21 @@ describe("owner pages", () => {
 describe("tutor profiles shown to families", () => {
   it("leave out contact details and the last name", async () => {
     fakeDb.queue(
-      [{ id: tutorB.id, role: "tutor", firstName: "Sam", lastName: "Rivera", email: "sam@example.com", tutorGrade: "11th grade" }],
+      [{ id: tutorB.id, role: "tutor", firstName: "Sam", lastName: "Rivera", email: "sam@example.com", tutorGrade: "11th grade", payVenmo: "sam-r" }],
       [owner],
     );
     const res = await request(testApp(usersRouter, studentB)).get("/api/users/tutors");
     expect(res.body).toEqual([{
       id: tutorB.id, name: "Sam R.", profileImageUrl: null, grade: "11th grade", subjects: null, bio: null, isOwner: false,
     }]);
+  });
+
+  it("leave out a new tutor until they have a profile and pay details", async () => {
+    const noPay = { id: "user_tutor_c", role: "tutor", firstName: "Kim", tutorBio: "Hi" };
+    const noProfile = { id: "user_tutor_d", role: "tutor", firstName: "Lee", payZelle: "lee@example.com" };
+    fakeDb.queue([owner, noPay, noProfile], [owner]);
+    const res = await request(testApp(usersRouter, studentB)).get("/api/users/tutors");
+    expect(res.body.map((t: { id: string }) => t.id)).toEqual([owner.id]);
   });
 });
 
