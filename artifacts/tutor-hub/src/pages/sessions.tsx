@@ -42,6 +42,7 @@ import { useToast } from "@/hooks/use-toast";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PastSessionsCheck, needsCheck } from "@/components/past-sessions-check";
+import { TutorSetupCard } from "@/components/tutor-setup";
 
 function formatDay(date: Date) {
   if (isToday(date)) return "Today";
@@ -572,6 +573,7 @@ export default function SchedulePage() {
       {isTutor ? (
         /* ── TUTOR VIEW ── */
         <div className="space-y-8">
+          <TutorSetupCard hasTimes={slots.length > 0 || sessions.length > 0} />
           <PastSessionsCheck sessions={toCheck} onMark={handleSessionStatus} busy={updateMutation.isPending} />
 
           {/* Unbooked slots */}

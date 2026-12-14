@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { ListUsersResponse } from "@workspace/api-zod";
 import { contactIdsFor } from "../lib/contacts";
 import { linkedStudentIds } from "../lib/family";
-import { ownerTutor, publicTutorProfile, needsTutorApproval } from "../lib/owner";
+import { ownerTutor, publicTutorProfile, needsTutorApproval, isReadyForFamilies } from "../lib/owner";
 import { z } from "zod";
 import { getAuth } from "@clerk/express";
 
@@ -29,6 +29,8 @@ router.get("/users", async (req: Request, res: Response) => {
 
 // Tutor profiles for families choosing a tutor during sign-up. Only first name, last initial, photo,
 // grade, subjects and a short bio: never contact details or location.
+// A new tutor is listed only once they're ready for families: a profile to read, and a way to be
+// paid. The owner is always listed.
 router.get("/users/tutors", async (req: Request, res: Response) => {
   // Someone mid sign-up has a Clerk session but no row here yet.
   if (!req.isAuthenticated() && !getAuth(req).userId) {
@@ -38,7 +40,7 @@ router.get("/users/tutors", async (req: Request, res: Response) => {
 
   const tutors = await db.select().from(usersTable).where(eq(usersTable.role, "tutor"));
   const owner = await ownerTutor();
-  res.json(tutors.map((t) => publicTutorProfile(t, owner?.id)));
+  res.json(tutors.filter((t) => t.id === owner?.id || isReadyForFamilies(t)).map((t) => publicTutorProfile(t, owner?.id)));
 });
 
 // A tutor's own profile, to edit.
