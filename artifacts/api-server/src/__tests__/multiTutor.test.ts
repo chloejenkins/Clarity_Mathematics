@@ -1,6 +1,6 @@
 // With more than one tutor, the places that need "the" tutor must land on the
 // owner (the first tutor account), and every family pays the owner's one
-// lesson price whichever tutor teaches.
+// lesson price whichever tutor teaches, straight to their own tutor.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 import { fakeDb } from "./helpers/fakeDb";
@@ -117,7 +117,7 @@ describe("owner pages", () => {
     expect(fakeDb.payloads[0]).toEqual({ tutorId: tutorB.id, tutorApprovedAt: null, tutorApprovedBy: null });
   });
 
-  it("add up hours per tutor for the month, leaving out cancelled and future lessons", async () => {
+  it("add up hours and earnings per tutor for the month, leaving out cancelled and future lessons", async () => {
     const lastMonth = new Date();
     lastMonth.setUTCDate(15);
     lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
@@ -134,12 +134,19 @@ describe("owner pages", () => {
         { id: 3, tutorId: tutorB.id, studentId: "s1", status: "cancelled", durationMinutes: 60, scheduledAt: lastMonth },
         { id: 4, tutorId: tutorA.id, studentId: "s2", status: "approved", durationMinutes: 60, scheduledAt: inDays(40) },
       ],
+      // Both taught lessons already have charges.
+      [{ sessionId: 1 }, { sessionId: 2 }],
+      [
+        { sessionId: 1, tutorId: tutorB.id, amount: 80, status: "received" },
+        { sessionId: 2, tutorId: tutorB.id, amount: 120, status: "sent" },
+        { sessionId: 3, tutorId: tutorB.id, amount: 40, status: "due" }, // late-cancel fee
+      ],
     );
     const res = await request(testApp(teamRouter, tutorA)).get(`/api/team/pay-report?month=${month}`);
     expect(res.status).toBe(200);
     expect(res.body.tutors).toEqual([
-      { tutorId: tutorA.id, tutorName: "Chloe", lessons: 0, hours: 0 },
-      { tutorId: tutorB.id, tutorName: "Sam", lessons: 2, hours: 2.5 },
+      { tutorId: tutorA.id, tutorName: "Chloe", lessons: 0, hours: 0, earned: 0, paid: 0, unpaid: 0 },
+      { tutorId: tutorB.id, tutorName: "Sam", lessons: 2, hours: 2.5, earned: 240, paid: 80, unpaid: 160 },
     ]);
   });
 });
@@ -216,11 +223,59 @@ describe("booking with a tutor who isn't the owner", () => {
   });
 });
 
-describe("confirming payments", () => {
-  it("is for the owner only", async () => {
-    fakeDb.queue([{ id: 4, tutorId: tutorB.id, status: "sent" }], [owner]);
-    const res = await request(testApp(paymentsRouter, tutorB)).post("/api/payments/4/mark-received");
+describe("paying tutors directly", () => {
+  it("lets only the lesson's own tutor confirm a payment, not the owner", async () => {
+    fakeDb.queue([{ id: 4, tutorId: tutorB.id, status: "sent" }]);
+    const res = await request(testApp(paymentsRouter, tutorA)).post("/api/payments/4/mark-received");
     expect(res.status).toBe(403);
     expect(fakeDb.writes()).toHaveLength(0);
+  });
+
+  it("lets a tutor who isn't the owner confirm their own family's payment", async () => {
+    fakeDb.queue([{ id: 4, tutorId: tutorB.id, status: "sent" }], [{ id: 4, status: "received" }]);
+    const res = await request(testApp(paymentsRouter, tutorB)).post("/api/payments/4/mark-received");
+    expect(res.status).toBe(200);
+    expect(fakeDb.payloads[0]).toMatchObject({ status: "received" });
+  });
+
+  it("shows a family their own tutor's pay details", async () => {
+    fakeDb.queue(
+      [owner],
+      [{ id: studentA.id, role: "student", tutorId: tutorB.id }],
+      [],
+      [{ id: tutorB.id, role: "tutor", firstName: "Sam", lastName: "Rivera", payVenmo: "sam-r", payZelle: null, payGreenlight: null }],
+    );
+    const res = await request(testApp(paymentsRouter, studentA)).get("/api/payments/methods");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { tutorId: tutorB.id, tutorName: "Sam R.", venmo: "sam-r", zelle: null, greenlight: null },
+    ]);
+  });
+
+  it("falls back to the owner's old details until she adds her own", async () => {
+    fakeDb.queue([owner], [{ ...owner, firstName: "Chloe" }]);
+    const res = await request(testApp(paymentsRouter, tutorA)).get("/api/payments/methods");
+    expect(res.body[0].venmo).toBe("Chloe-Jenkins-46");
+  });
+
+  it("saves a tutor's pay details, dropping a leading @ and blanks", async () => {
+    const res = await request(testApp(paymentsRouter, tutorB))
+      .put("/api/payments/my-methods")
+      .send({ venmo: "@sam-r", zelle: "  ", greenlight: "https://gl.me/u/abc" });
+    expect(res.status).toBe(200);
+    expect(fakeDb.payloads[0]).toEqual({ payVenmo: "sam-r", payZelle: null, payGreenlight: "https://gl.me/u/abc" });
+  });
+
+  it("refuses a Greenlight link that isn't https", async () => {
+    const res = await request(testApp(paymentsRouter, tutorB))
+      .put("/api/payments/my-methods")
+      .send({ venmo: null, zelle: null, greenlight: "javascript:alert(1)" });
+    expect(res.status).toBe(400);
+    expect(fakeDb.writes()).toHaveLength(0);
+  });
+
+  it("refuses pay details from a student", async () => {
+    const res = await request(testApp(paymentsRouter, studentA)).put("/api/payments/my-methods").send({ venmo: "x" });
+    expect(res.status).toBe(403);
   });
 });

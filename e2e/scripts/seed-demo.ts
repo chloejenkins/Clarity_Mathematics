@@ -84,6 +84,8 @@ async function main() {
     subjects: "Pre-algebra, Algebra I",
     bio: "I love showing younger students that math is a puzzle, not a chore. Patient with mistakes.",
   });
+  // Families pay each tutor directly, so Jordan has their own pay details.
+  await call(jordan, "PUT", "/api/payments/my-methods", { venmo: "Jordan-Lee-Demo", zelle: "jordan.lee@claritymathematics.com", greenlight: null });
   await call(ava, "POST", "/api/auth/set-role", { role: "student", tutorId: jordan.id });
   await call(rosa, "POST", "/api/auth/set-role", { role: "parent", tutorId: jordan.id });
   const avaLink = await call(rosa, "POST", "/api/parent-links", { studentEmail: ava.email });

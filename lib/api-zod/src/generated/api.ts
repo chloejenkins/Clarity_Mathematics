@@ -202,7 +202,7 @@ export const AssignStudentTutorResponse = zod.object({
 });
 
 /**
- * @summary Lessons taught and hours per tutor for a month (owner only)
+ * @summary Lessons, hours and earnings per tutor for a month (owner only)
  */
 export const GetPayReportQueryParams = zod.object({
   month: zod.coerce.string().optional(),
@@ -216,6 +216,21 @@ export const GetPayReportResponse = zod.object({
       tutorName: zod.string(),
       lessons: zod.number(),
       hours: zod.number(),
+      earned: zod
+        .number()
+        .describe(
+          "What families were charged for this month's lessons (and late-cancel or no-show fees), in whole dollars",
+        ),
+      paid: zod
+        .number()
+        .describe(
+          "The part of earned that families have paid and the tutor confirmed",
+        ),
+      unpaid: zod
+        .number()
+        .describe(
+          "The part of earned still waiting on a family or on the tutor's confirmation",
+        ),
     }),
   ),
   lessons: zod.array(
@@ -763,6 +778,7 @@ export const ListPaymentsResponseItem = zod.object({
   refundDue: zod.number(),
   studentId: zod.string(),
   studentName: zod.string(),
+  tutorId: zod.string(),
   tutorName: zod.string(),
   sessionDate: zod.date().nullish(),
   createdAt: zod.date(),
@@ -889,6 +905,39 @@ export const UpdatePaymentSettingsResponse = zod.object({
     .number()
     .min(updatePaymentSettingsResponseHourlyRateMin)
     .max(updatePaymentSettingsResponseHourlyRateMax),
+});
+
+/**
+ * @summary How to pay each of the caller's tutors (a tutor gets their own)
+ */
+export const ListPayMethodsResponseItem = zod.object({
+  tutorId: zod.string(),
+  tutorName: zod.string(),
+  venmo: zod.string().nullable(),
+  zelle: zod.string().nullable(),
+  greenlight: zod.string().nullable(),
+});
+export const ListPayMethodsResponse = zod.array(ListPayMethodsResponseItem);
+
+/**
+ * @summary A tutor sets how their families pay them
+ */
+export const UpdateMyPayMethodsBody = zod.object({
+  venmo: zod.string().nullable().describe("Venmo username, without the @"),
+  zelle: zod.string().nullable().describe("Email or phone number for Zelle"),
+  greenlight: zod
+    .string()
+    .nullable()
+    .describe("Greenlight pay link (https:\/\/gl.me\/...)"),
+});
+
+export const UpdateMyPayMethodsResponse = zod.object({
+  venmo: zod.string().nullable().describe("Venmo username, without the @"),
+  zelle: zod.string().nullable().describe("Email or phone number for Zelle"),
+  greenlight: zod
+    .string()
+    .nullable()
+    .describe("Greenlight pay link (https:\/\/gl.me\/...)"),
 });
 
 /**

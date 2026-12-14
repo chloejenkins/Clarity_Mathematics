@@ -3,8 +3,8 @@ import { useGetCurrentAuthUser, getGetCurrentAuthUserQueryKey } from "@workspace
 
 /**
  * Whether the signed-in tutor is the business owner (the first tutor
- * account). The owner sees every tutor's lessons and payments, sets the
- * lesson price and confirms payments. Shares its cached request with the
+ * account). The owner sees every tutor's lessons and earnings, sets the
+ * lesson price and sees the Team page. Shares its cached request with the
  * sign-in check in App.tsx.
  */
 export function useIsOwner(): boolean {

@@ -230,7 +230,7 @@ paths:
     get:
       operationId: getPayReport
       tags: [team]
-      summary: Lessons taught and hours per tutor for a month (owner only)
+      summary: Lessons, hours and earnings per tutor for a month (owner only)
       parameters:
         - name: month
           in: query
@@ -918,6 +918,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentSettings"
+
+  /payments/methods:
+    get:
+      operationId: listPayMethods
+      tags: [payments]
+      summary: How to pay each of the caller's tutors (a tutor gets their own)
+      responses:
+        "200":
+          description: Pay methods per tutor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TutorPayMethods"
+
+  /payments/my-methods:
+    put:
+      operationId: updateMyPayMethods
+      tags: [payments]
+      summary: A tutor sets how their families pay them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayMethods"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayMethods"
 
   /availability:
     get:
@@ -1750,11 +1784,23 @@ components:
           type: integer
         hours:
           type: number
+        earned:
+          type: integer
+          description: What families were charged for this month's lessons (and late-cancel or no-show fees), in whole dollars
+        paid:
+          type: integer
+          description: The part of earned that families have paid and the tutor confirmed
+        unpaid:
+          type: integer
+          description: The part of earned still waiting on a family or on the tutor's confirmation
       required:
         - tutorId
         - tutorName
         - lessons
         - hours
+        - earned
+        - paid
+        - unpaid
 
     PayReportLesson:
       type: object
@@ -2004,6 +2050,8 @@ components:
           type: string
         studentName:
           type: string
+        tutorId:
+          type: string
         tutorName:
           type: string
         sessionDate:
@@ -2028,6 +2076,7 @@ components:
         - refundDue
         - studentId
         - studentName
+        - tutorId
         - tutorName
         - createdAt
 
@@ -2081,6 +2130,49 @@ components:
           maximum: 100000
       required:
         - hourlyRate
+
+    PayMethods:
+      type: object
+      properties:
+        venmo:
+          type: string
+          nullable: true
+          description: Venmo username, without the @
+        zelle:
+          type: string
+          nullable: true
+          description: Email or phone number for Zelle
+        greenlight:
+          type: string
+          nullable: true
+          description: Greenlight pay link (https://gl.me/...)
+      required:
+        - venmo
+        - zelle
+        - greenlight
+
+    TutorPayMethods:
+      type: object
+      properties:
+        tutorId:
+          type: string
+        tutorName:
+          type: string
+        venmo:
+          type: string
+          nullable: true
+        zelle:
+          type: string
+          nullable: true
+        greenlight:
+          type: string
+          nullable: true
+      required:
+        - tutorId
+        - tutorName
+        - venmo
+        - zelle
+        - greenlight
 
     AvailabilitySlot:
       type: object

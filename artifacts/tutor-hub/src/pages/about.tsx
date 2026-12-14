@@ -291,7 +291,7 @@ export default function AboutPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-[17px]">Venmo</p>
-                  <p className="text-[15px] text-muted-foreground truncate">@Chloe-Jenkins-46</p>
+                  <p className="text-[15px] text-muted-foreground truncate">Straight to your tutor</p>
                 </div>
               </Row>
               <Row center>
@@ -302,8 +302,7 @@ export default function AboutPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-[17px]">Zelle</p>
-                  <p className="text-[15px] text-muted-foreground truncate">{CONTACT_EMAIL}</p>
-                  <p className="text-[15px] text-muted-foreground">(862) 357-1374</p>
+                  <p className="text-[15px] text-muted-foreground truncate">Details in your portal</p>
                 </div>
               </Row>
               <Row center>

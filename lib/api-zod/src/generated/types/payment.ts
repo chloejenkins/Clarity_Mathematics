@@ -16,6 +16,7 @@ export interface Payment {
   refundDue: number;
   studentId: string;
   studentName: string;
+  tutorId: string;
   tutorName: string;
   sessionDate?: Date | null;
   createdAt: Date;

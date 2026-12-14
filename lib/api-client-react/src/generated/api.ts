@@ -44,6 +44,7 @@ import type {
   ParentFeedback,
   ParentLinkRequest,
   ParentStudentLink,
+  PayMethods,
   PayReport,
   Payment,
   PaymentRecord,
@@ -59,6 +60,7 @@ import type {
   SuccessResponse,
   SyncProfileResponse,
   TeamOverview,
+  TutorPayMethods,
   TutorProfileBody,
   TutorSummary,
   TutoringSession,
@@ -1020,7 +1022,7 @@ export const useAssignStudentTutor = <
 };
 
 /**
- * @summary Lessons taught and hours per tutor for a month (owner only)
+ * @summary Lessons, hours and earnings per tutor for a month (owner only)
  */
 export const getGetPayReportUrl = (params?: GetPayReportParams) => {
   const normalizedParams = new URLSearchParams();
@@ -1087,7 +1089,7 @@ export type GetPayReportQueryResult = NonNullable<
 export type GetPayReportQueryError = ErrorType<unknown>;
 
 /**
- * @summary Lessons taught and hours per tutor for a month (owner only)
+ * @summary Lessons, hours and earnings per tutor for a month (owner only)
  */
 
 export function useGetPayReport<
@@ -4088,6 +4090,167 @@ export const useUpdatePaymentSettings = <
   TContext
 > => {
   return useMutation(getUpdatePaymentSettingsMutationOptions(options));
+};
+
+/**
+ * @summary How to pay each of the caller's tutors (a tutor gets their own)
+ */
+export const getListPayMethodsUrl = () => {
+  return `/api/payments/methods`;
+};
+
+export const listPayMethods = async (
+  options?: RequestInit,
+): Promise<TutorPayMethods[]> => {
+  return customFetch<TutorPayMethods[]>(getListPayMethodsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPayMethodsQueryKey = () => {
+  return [`/api/payments/methods`] as const;
+};
+
+export const getListPayMethodsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPayMethods>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPayMethods>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPayMethodsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPayMethods>>> = ({
+    signal,
+  }) => listPayMethods({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPayMethods>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPayMethodsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPayMethods>>
+>;
+export type ListPayMethodsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary How to pay each of the caller's tutors (a tutor gets their own)
+ */
+
+export function useListPayMethods<
+  TData = Awaited<ReturnType<typeof listPayMethods>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPayMethods>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPayMethodsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary A tutor sets how their families pay them
+ */
+export const getUpdateMyPayMethodsUrl = () => {
+  return `/api/payments/my-methods`;
+};
+
+export const updateMyPayMethods = async (
+  payMethods: PayMethods,
+  options?: RequestInit,
+): Promise<PayMethods> => {
+  return customFetch<PayMethods>(getUpdateMyPayMethodsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(payMethods),
+  });
+};
+
+export const getUpdateMyPayMethodsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyPayMethods>>,
+    TError,
+    { data: BodyType<PayMethods> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyPayMethods>>,
+  TError,
+  { data: BodyType<PayMethods> },
+  TContext
+> => {
+  const mutationKey = ["updateMyPayMethods"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyPayMethods>>,
+    { data: BodyType<PayMethods> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateMyPayMethods(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyPayMethodsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyPayMethods>>
+>;
+export type UpdateMyPayMethodsMutationBody = BodyType<PayMethods>;
+export type UpdateMyPayMethodsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary A tutor sets how their families pay them
+ */
+export const useUpdateMyPayMethods = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyPayMethods>>,
+    TError,
+    { data: BodyType<PayMethods> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyPayMethods>>,
+  TError,
+  { data: BodyType<PayMethods> },
+  TContext
+> => {
+  return useMutation(getUpdateMyPayMethodsMutationOptions(options));
 };
 
 /**

@@ -11,4 +11,10 @@ export interface PayReportTutor {
   tutorName: string;
   lessons: number;
   hours: number;
+  /** What families were charged for this month's lessons (and late-cancel or no-show fees), in whole dollars */
+  earned: number;
+  /** The part of earned that families have paid and the tutor confirmed */
+  paid: number;
+  /** The part of earned still waiting on a family or on the tutor's confirmation */
+  unpaid: number;
 }

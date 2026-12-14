@@ -40,7 +40,7 @@ export default function TeamPage() {
     <div className="max-w-4xl mx-auto space-y-10">
       <div>
         <h1 className="page-title">Team</h1>
-        <p className="page-subtitle">Every tutor, who they teach, upcoming lessons and hours for pay.</p>
+        <p className="page-subtitle">Every tutor, who they teach, upcoming lessons and what each tutor earned.</p>
       </div>
 
       {isLoading || !data ? (
@@ -196,14 +196,14 @@ function PayReportSection() {
         String(l.durationMinutes),
       ]),
       [],
-      ["Tutor", "Lessons", "Hours"],
-      ...data.tutors.map((t) => [t.tutorName, String(t.lessons), String(t.hours)]),
+      ["Tutor", "Lessons", "Hours", "Earned ($)", "Paid ($)", "Unpaid ($)"],
+      ...data.tutors.map((t) => [t.tutorName, String(t.lessons), String(t.hours), String(t.earned), String(t.paid), String(t.unpaid)]),
     ];
     const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `clarity-pay-report-${month}.csv`;
+    a.download = `clarity-earnings-${month}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -211,7 +211,7 @@ function PayReportSection() {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="eyebrow">Pay report</h2>
+        <h2 className="eyebrow">Earnings</h2>
         <div className="flex items-center gap-2">
           <Select value={month} onValueChange={setMonth}>
             <SelectTrigger className="w-44 h-9 rounded-lg" aria-label="Month">
@@ -233,17 +233,21 @@ function PayReportSection() {
               <th className="px-4 py-2 font-medium">Tutor</th>
               <th className="px-4 py-2 font-medium text-right">Lessons taught</th>
               <th className="px-4 py-2 font-medium text-right">Hours</th>
+              <th className="px-4 py-2 font-medium text-right">Earned</th>
+              <th className="px-4 py-2 font-medium text-right hidden sm:table-cell">Unpaid</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {isLoading || !data ? (
-              <tr><td colSpan={3} className="px-4 py-3 text-muted-foreground">Loading…</td></tr>
+              <tr><td colSpan={5} className="px-4 py-3 text-muted-foreground">Loading…</td></tr>
             ) : (
               data.tutors.map((t) => (
                 <tr key={t.tutorId}>
                   <td className="px-4 py-2">{t.tutorName}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{t.lessons}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{Math.round(t.hours * 100) / 100}</td>
+                  <td className="px-4 py-2 text-right tabular-nums font-semibold">${t.earned}</td>
+                  <td className="px-4 py-2 text-right tabular-nums hidden sm:table-cell text-muted-foreground">${t.unpaid}</td>
                 </tr>
               ))
             )}
@@ -251,7 +255,9 @@ function PayReportSection() {
         </table>
       </div>
       <p className="text-xs text-muted-foreground">
-        Counts lessons that were completed or booked and already over. Cancelled lessons and no-shows aren't counted.
+        Families pay each tutor directly, so all of this goes to the tutor. Earned is what families were charged for
+        the month's lessons, including late-cancel and no-show fees. Unpaid is still waiting on a family or on the
+        tutor to confirm it.
       </p>
     </section>
   );
